@@ -1,4 +1,4 @@
-# SolvaFrame v0.7.1
+# SolvaFrame v0.7.2
 
 [Open SolvaFrame](https://solvaton473.github.io/SolvaFrame/)
 
@@ -35,3 +35,11 @@ The gallery_links table stores an encrypted record per URL with public read and 
 - Paid access displays the amount in EC dollars and seller instructions. The seller independently verifies payment and sends the separate code using Manage links. This is manual delivery. The code is reusable for that snapshot.
 
 The owner stores a link record in their private workspace. Opaque .sfshare copies are publicly readable encrypted data, with owner-only update and delete permissions. AES-GCM binds each encrypted object to its ID. The URL fragment carries the snapshot key. Paid media requires the independent unlock code. Shared copies consume additional storage and bandwidth. Interrupted sessions can leave orphaned copies. Keep originals backed up.
+
+## Emailing a gallery
+
+Set the optional client email when creating or editing the gallery. A unique matching client name also supplies the saved address if the gallery email is blank. Under Manage links, choose Email client beside the intended link. Check the recipient, access type and preview. The free download link gives full access. Paid messages omit the unlock code. A link sent ahead of publication opens the waiting page and requires no second email.
+
+Direct delivery uses the sender's chosen Gmail account through Google Identity Services. Enable the Gmail API for the Google OAuth client project, add https://solvaton473.github.io as an authorized JavaScript origin, and configure consent for https://www.googleapis.com/auth/gmail.send. Check test-user access or verification requirements before public use. The web client ID is public. Never embed the client secret. The app requests a send-only token on demand and keeps it in memory for the send attempt. A successful Gmail API response indicates acceptance, not final inbox delivery.
+
+Open email app prepares an editable draft via mailto. Complete sending in the chosen mail application. If a send times out, check the Gmail Sent folder before retrying. To test, use a studio-controlled address and a sample gallery.
