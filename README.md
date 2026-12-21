@@ -1,4 +1,4 @@
-# SolvaFrame v0.7.2
+# SolvaFrame v0.8.0
 
 [Open SolvaFrame](https://solvaton473.github.io/SolvaFrame/)
 
@@ -34,7 +34,7 @@ The gallery_links table stores an encrypted record per URL with public read and 
 - Download originals includes the original bytes and embedded metadata.
 - Paid access displays the amount in EC dollars and seller instructions. The seller independently verifies payment and sends the separate code using Manage links. This is manual delivery. The code is reusable for that snapshot.
 
-The owner stores a link record in their private workspace. Opaque .sfshare copies are publicly readable encrypted data, with owner-only update and delete permissions. AES-GCM binds each encrypted object to its ID. The URL fragment carries the snapshot key. Paid media requires the independent unlock code. Shared copies consume additional storage and bandwidth. Interrupted sessions can leave orphaned copies. Keep originals backed up.
+The owner stores a link record in their private workspace. Opaque .sfshare copies are publicly readable encrypted data, with owner-only update and delete permissions. AES-GCM binds each encrypted object to its ID. For new links the URL fragment holds a random seed. The encrypted directory supplies the separate media key after link checks. Paid media requires the independent unlock code. Shared copies consume additional storage and bandwidth. Interrupted sessions can leave orphaned copies. Keep originals backed up.
 
 ## Emailing a gallery
 
@@ -43,3 +43,13 @@ Set the optional client email when creating or editing the gallery. A unique mat
 Direct delivery uses the sender's chosen Gmail account through Google Identity Services. Enable the Gmail API for the Google OAuth client project, add https://solvaton473.github.io as an authorized JavaScript origin, and configure consent for https://www.googleapis.com/auth/gmail.send. Check test-user access or verification requirements before public use. The web client ID is public. Never embed the client secret. The app requests a send-only token on demand and keeps it in memory for the send attempt. A successful Gmail API response indicates acceptance, not final inbox delivery.
 
 Open email app prepares an editable draft via mailto. Complete sending in the chosen mail application. If a send times out, check the Gmail Sent folder before retrying. To test, use a studio-controlled address and a sample gallery.
+
+## Client galleries in v0.8.0
+
+Select a photo from an existing gallery under Cover, password & expiration when creating its links. An empty gallery defaults to the first photo in the first completed batch. Optional protection settings apply to all selected links. Use a strong, unique password and communicate it separately. The app saves a derived key in the private workspace and does not save the password. Paid access still requires the separate payment code. Recreate a link to change its protection settings. Older links keep their original access rules.
+
+Recipients can browse the slideshow, use arrow keys, mark favourites on the current device, and send a selection using Share favourites. The fallback copies the list for a message or downloads a text file. No automatic selection upload occurs. For new proof links, use Manage links to match numbered proofs to original filenames. Download-enabled recipients can export all files or just favourites as a ZIP. For archives over 500 MB, use desktop Chrome or Edge with direct file saving. ZIPs stream one file part at a time, with ZIP64 for large archives.
+
+### Expiry service
+
+The Node 22 Appwrite function sf-expiry runs functions/sf-expiry/main.js with zero API scopes. It wraps encrypted directory bytes and checks the authenticated deadline on the server. Only signed-in callers can seal a new envelope. Keep the secret GATE_KEY variable (32 random bytes in hexadecimal) in Appwrite. Changing it invalidates existing timed links. Expiry blocks new access through the link. It cannot retract downloaded data or previously captured key material. Revoke expired links to remove their stored copies.
