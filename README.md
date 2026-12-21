@@ -1,4 +1,4 @@
-# SolvaFrame v0.8.0
+# SolvaFrame v0.9.0
 
 [Open SolvaFrame](https://solvaton473.github.io/SolvaFrame/)
 
@@ -53,3 +53,14 @@ Recipients can browse the slideshow, use arrow keys, mark favourites on the curr
 ### Expiry service
 
 The Node 22 Appwrite function sf-expiry runs functions/sf-expiry/main.js with zero API scopes. It wraps encrypted directory bytes and checks the authenticated deadline on the server. Only signed-in callers can seal a new envelope. Keep the secret GATE_KEY variable (32 random bytes in hexadecimal) in Appwrite. Changing it invalidates existing timed links. Expiry blocks new access through the link. It cannot retract downloaded data or previously captured key material. Revoke expired links to remove their stored copies.
+
+## Studio workflow in v0.9.0
+
+1. Add a named client with an email address in the signed-in studio. Use that same unique name on bookings, documents and galleries.
+2. Confirm a booking. By default this prepares an invoice draft for a positive price and a contract draft. Choose immediate invoice issue or Skip in the booking form. Completion also checks for missing documents. Session times use Grenada time.
+3. Review each draft under Documents. Finish the terms, issue the document, and record any external signatures and payments. Only mark a signature after receiving the signed document. Retain your signed copy separately. No signature capture or payment processing occurs.
+4. Open Client portals and choose specific records. New items are private until selected. Review notes and the gallery access level. Send the invitation after checking the recipient, then send the access code through a separate channel. Anyone with both can view the portal. No client account is needed.
+5. Selected records update after studio saves. Clients reopen the portal for changes. Record payment on an issued invoice to make its printable receipt available. Revoke individual galleries separately from the portal. Previously saved copies cannot be recalled. The portal locks after 15 minutes of inactivity.
+6. Notifications shows upcoming sessions, invoice deadlines, pending bookings and document reviews while the studio is open. Clients can import a calendar file with one-day and one-hour alarms. Actual reminders depend on calendar settings. Reimport after rescheduling. Email is initiated by the studio. There is no background email scheduler.
+
+The client_portals table in solvaframe uses row security and an encrypted longtext payload. Only encrypted snapshots are readable without an account. The URL contains the random record ID. The separate access code stays in the owner's private workspace. The portal excludes studio contact notes, payment references, gallery unlock codes, drafts and unselected items. Use the studio's portal status to check for failed publishes. An older snapshot may remain visible until an update succeeds.
