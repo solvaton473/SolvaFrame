@@ -1,8 +1,8 @@
-# SolvaFrame v0.6.0
+# SolvaFrame v0.6.1
 
 [Open SolvaFrame](https://solvaton473.github.io/SolvaFrame/)
 
-The signed-out local demo uses fictional data. Only the private creator studio uses Appwrite. Sign in with an email code to start an empty workspace. Use a single editor at a time and wait for the saved indicator before leaving. Keep backups of original media. This is a pilot.
+The signed-out local demo uses fictional data. Only the private creator studio uses Appwrite. Sign in with Google or an email code to start an empty workspace. Use a single editor at a time and wait for the saved indicator before leaving. Keep backups of original media. This is a pilot.
 
 ## Backend
 
@@ -10,7 +10,7 @@ The NYC Appwrite project 6b29038400219c60c0ce has a web platform for solvaton473
 
 ## Google setup
 
-Create a web OAuth client for SolvaFrame in Google Auth Platform. Copy the exact redirect URI from the Google provider panel in Appwrite Auth. Save the credentials in that panel only and enable Google. Remove the disabled attribute and pending copy on the Google button in index.html. Test success, cancellation, session restoration and sign-out with a test user.
+Appwrite manages the Google OAuth client. Keep credentials in the provider settings. The browser checks a tab-specific nonce and exchanges the returned token for a session. Test success, cancellation, session restoration and sign-out with a test user.
 
 ## Release checks
 
