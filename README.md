@@ -1,4 +1,4 @@
-# SolvaFrame v0.7.0
+# SolvaFrame v0.7.1
 
 [Open SolvaFrame](https://solvaton473.github.io/SolvaFrame/)
 
@@ -24,10 +24,14 @@ Keep the tab open during upload. Stop and retry operate at file boundaries in th
 
 ## Sharing a gallery
 
-Sign in, upload media, and select Share link on a gallery. Each gallery has one active snapshot. Revoke it to change modes, change clients or replace the snapshot. Anyone holding a valid link can forward it. Revoking deletes the encrypted copies. It cannot recall screenshots, saved downloads or copies already fetched.
+Sign in and choose Client galleries → Create gallery. Select any combination of links, including Create all three links. Leaving all unchecked keeps the gallery private. Enter a price and instructions for paid delivery. Share the free download URL only with people who should receive the originals without payment.
+
+Each new URL opens a waiting page until the first successful upload batch. The browser publishes independent encrypted snapshots after upload, so keep the tab open. Check Manage links to retry a failed publication. Additional uploads stay private. To update one snapshot, revoke that link and create a replacement. Revoke all links before changing the client or deleting media. Legacy v0.7.0 links still work.
+
+The gallery_links table stores an encrypted record per URL with public read and owner-only update and deletion. Each link consumes its own copy storage. Anyone holding a valid link can forward it. Revoking deletes the encrypted copies. It cannot recall screenshots, saved downloads or copies already fetched.
 
 - View only produces watermarked JPEG proofs and up to 20 seconds of silent watermarked video per supported video of 500 MB or smaller. A browser with WebM recording support is needed to generate video proofs.
 - Download originals includes the original bytes and embedded metadata.
-- Paid access displays the amount in EC dollars and seller instructions. The seller independently verifies payment and sends the separate code using Manage link. This is manual delivery. The code is reusable for that snapshot.
+- Paid access displays the amount in EC dollars and seller instructions. The seller independently verifies payment and sends the separate code using Manage links. This is manual delivery. The code is reusable for that snapshot.
 
 The owner stores a link record in their private workspace. Opaque .sfshare copies are publicly readable encrypted data, with owner-only update and delete permissions. AES-GCM binds each encrypted object to its ID. The URL fragment carries the snapshot key. Paid media requires the independent unlock code. Shared copies consume additional storage and bandwidth. Interrupted sessions can leave orphaned copies. Keep originals backed up.
