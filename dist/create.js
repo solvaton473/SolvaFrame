@@ -101,7 +101,7 @@ function createCollection(portfolio,fields=""){
     const mode=quality.value;
     const fixed=mode==="Original"?bytes:videos.reduce((n,x)=>n+x.file.size,0);
     $("#fileGuide").textContent=show?"JPG, PNG, WebP, MP4 or WebM · 20 GB per batch":"JPG, PNG or WebP · Large photos are resized for the portfolio";
-    $("#sourceSummary").textContent=entries.length?entries.length+" files · "+byteLabel(bytes)+" · "+(show?"Choose a cover and groups below.":"Choose a cover below."):"Media is optional. You can add it later.";
+    $("#sourceSummary").textContent=entries.length?entries.length+" files · "+byteLabel(bytes)+" · "+(show?"Choose a cover and groups below.":site?.checked?"Choose a cover below.":"Photos will be saved as drafts."):"Media is optional. You can add it later.";
     $("#clearSource").hidden=!entries.length;
     $("#setupHint").textContent=(mode==="Original"?"Original files keep their resolution and metadata.":"Photos are stored as resized copies up to "+photoModes[mode][0]+" px. Videos stay unchanged.")+
       (user?" "+byteLabel(Math.max(0,storageLimit()-shareUsage()))+" remaining.":"");
@@ -142,27 +142,29 @@ function createCollection(portfolio,fields=""){
   $("#assignAll").onclick=()=>{for(const x of entries)x.groupId=x.select.value=group.value};
   function remove(item){
     item.card.remove();entries.splice(entries.indexOf(item),1);
-    if(cover===item)cover=entries.find(photo);
+    if(cover===item){cover=entries.find(photo);scheduleThumb(cover)}
     update();
   }
-  const observer=new IntersectionObserver(rows=>{
-    for(const row of rows)if(row.isIntersecting){
-      observer.unobserve(row.target);
-      const x=entries.find(item=>item.card===row.target);
-      if(!x)continue;
-      work=work.then(async()=>{
-        if(active||!x.card.isConnected)return;
+  // The cover and sample grid must also work below the mobile fold.
+  function scheduleThumb(x){
+    if(!x||x.queued||x.thumb)return;
+    x.queued=true;
+    observer.unobserve(x.card);
+    work=work.then(async()=>{
+        if(active||!x.card.isConnected){x.queued=false;return}
         try{
           await validateMedia(x.file);
           const blob=await resizePhoto(x.file,400,.82);
           const data=await imageData(new File([blob],blob.type==="image/webp"?"tile.webp":"tile.png",{type:blob.type}));
-          if(active||!x.card.isConnected)return;
+          if(active||!x.card.isConnected){x.queued=false;return}
           const img=new Image();img.alt=x.file.name;img.src=data;x.thumb=img;
           x.card.querySelector(".sourceArt").replaceChildren(img);
           if(x===cover||entries.filter(photo).indexOf(x)<3)preview();
         }catch{x.card.querySelector(".sourceArt").textContent="No preview"}
-      });
-    }
+    });
+  }
+  const observer=new IntersectionObserver(rows=>{
+    for(const row of rows)if(row.isIntersecting)scheduleThumb(entries.find(item=>item.card===row.target));
   },{rootMargin:"180px"});
   function add(files){
     if(active)return;
@@ -178,12 +180,13 @@ function createCollection(portfolio,fields=""){
       item.select.onchange=()=>item.groupId=item.select.value;
       if(isPhoto){
         cover??=item;item.button=card.querySelector(".chooseCover");
-        item.button.onclick=()=>{cover=item;update()};
+        item.button.onclick=()=>{cover=item;scheduleThumb(item);update()};
         observer.observe(card);
       }
       card.querySelector(".discard").onclick=()=>{observer.unobserve(card);remove(item)};
       entries.push(item);tiles.append(card);
     }
+    entries.filter(photo).slice(0,3).forEach(scheduleThumb);
     warning.textContent=skipped?skipped+" unsupported or empty files skipped.":"";
     update();
   }
@@ -266,6 +269,10 @@ function createCollection(portfolio,fields=""){
       else{close();toast("Saved as drafts. Choose what to publish in Portfolio.")}
     }catch(err){
       active=false;status.textContent=err.message;
+      if(!committed)for(const x of entries.filter(photo)){
+        if(!x.queued)observer.observe(x.card);
+        if(x===cover)scheduleThumb(x);
+      }
       if(committed){
         active=true;
         drop.inert=true;

@@ -110,6 +110,7 @@ try {
     assert.equal(await c.locator(".getFiles:visible,.sf-get,#sfZip").count(),0);
     if(mode!=="legacy"){
       await c.selectOption("#sfGroup","1");
+      assert.equal(await c.getAttribute("#sfAll","aria-pressed"),"false");
       assert.equal(await c.locator("#sfGrid article:visible").count(),2);
       await c.selectOption("#sfGroup","all");
       await c.selectOption("#sfSort","Newest first");

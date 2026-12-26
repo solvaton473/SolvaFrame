@@ -1,4 +1,4 @@
-# SolvaFrame v1.5.0
+# SolvaFrame v1.5.1
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -103,3 +103,9 @@ Choose Create gallery. Add files or a folder, choose a cover, assign groups and 
 Under Portfolio, choose Create portfolio or Add work to create one draft per photo. Multiple photos use resized portfolio previews. Enable the companion gallery for client delivery, video files and gallery quality controls. Its access is private by default. The portfolio design checkbox controls whether the design and selected cover also apply to your portfolio. Only published works appear on the public page after publishing.
 
 Run tests/create.mjs with the same local setup as the other browser tests. Paid sharing is simulated.
+
+### Creation and sharing checks in 1.5.1
+
+The selected cover and first three photo previews load even when the file list is below the visible part of a mobile form. Larger selections continue to load thumbnails on demand. Uploading another batch in the same dialog keeps a single Manage links action. The All files control now reflects an active group filter.
+
+The live QA run used an isolated studio and synthetic images and video. It covered the three password-protected sharing modes, manual paid unlock, individual files, group and selection ZIPs, a later private upload, presentation updates on existing links, portfolio drafts and temporary publication. No payment processor was used.

@@ -1523,9 +1523,9 @@ acts.galleryDisplay = (id) => {
     '<div class="sampleBanner"><small>GALLERY PREVIEW</small><h2>' + esc(g.title) +
     '</h2></div><p class="sf-welcome"></p><div class="sampleGrid">' +
     Array.from({length:4},()=>'<div class="sampleFrame"></div>').join("") +
-    '</div></div><p class="muted">The preview uses small photos or sample tiles. The shared cover is set in link settings.</p></section><aside>' + presetButtons() + '<div class="form-grid">' + choices + '</div>' +
+    '</div></div><p class="muted">The preview uses small photos or sample tiles. Choose the default cover under Cover & groups.</p></section><aside>' + presetButtons() + '<div class="form-grid">' + choices + '</div>' +
     field("welcome","Welcome message for clients (optional, 180 characters)","textarea",current.welcome) +
-    '<p class="muted">This design applies to future links for this gallery. Choose a cover photo in link settings. Keep private details out of the welcome message.</p>' +
+    '<p class="muted">This design applies to future links for this gallery. Link settings can override the gallery cover. Keep private details out of the welcome message.</p>' +
     (live().length ? '<label class="agreement"><input name="updateLinks" type="checkbox"> Also update ' +
       live().length + ' active link(s) on next open. Files and access stay the same.</label>' : '') +
     '<p role="status"></p><div class="actions"><button class="primary">Save display</button>' +
@@ -2186,7 +2186,7 @@ async function openShared(fragment) {
       function refresh() {
         $("#sfPicks").textContent = "♥ Favourites (" + picks.size + ")";
         $("#sfPicks").setAttribute("aria-pressed", String(only));
-        $("#sfAll").setAttribute("aria-pressed", String(!only));
+        $("#sfAll").setAttribute("aria-pressed", String(!only && activeGroup==="all"));
         $("#sfShare").disabled = !picks.size;
         const visible=new Set(filtered());
         $("#sfPlay").disabled=!visible.size;

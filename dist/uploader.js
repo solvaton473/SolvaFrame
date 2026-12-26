@@ -136,6 +136,7 @@ function batchDialog(g,initial) {
   };
   start.onclick=async()=>{
     if(busy||(!dirty&&!queue.length)||total>BATCH_BYTES||(!dirty&&overBudget()))return;
+    panel.querySelector("#batchManage")?.remove();
     const quality=mode(),failed=[];
     const retrySave=dirty;
     busy=true;stop=paused=false;writing++;revision++;
@@ -196,7 +197,8 @@ function batchDialog(g,initial) {
       msg.textContent="Upload complete · "+byteLabel(sent)+" stored"+(notice?" · Check Manage links. "+notice:waiting?" · Gallery links ready.":"");
       if(initial&&g.links?.length){
         const manage=document.createElement("button");
-        manage.textContent="Manage links";manage.onclick=()=>sharePanel(g.id,notice);
+        manage.id="batchManage";manage.textContent="Manage links";
+        manage.onclick=()=>sharePanel(g.id,notice);
         back.after(manage);
       }
     }catch(err){msg.textContent=err.message;}
@@ -215,6 +217,7 @@ function batchDialog(g,initial) {
   };
   if(initial){
     queue=initial.files;
+    initial.files=[];
     total=queue.reduce((n,item)=>n+item.file.size,0);
     panel.querySelector('input[value="'+initial.quality+'"]').checked=true;
     hint();refresh();

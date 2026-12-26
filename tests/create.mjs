@@ -39,8 +39,12 @@ try{
  await p.click("[data-act=newPortfolio]");
  assert.equal(await p.isChecked("#applySite"),false);
  await p.fill("#f-title","Spice portraits");
- await p.setInputFiles("#f-image",photos);
  await p.check("#withGallery");
+ await p.fill("#newGroup","Preview test");await p.click("#makeGroup");
+ await p.evaluate(()=>document.querySelector(".createColumns").scrollTop=0);
+ await p.setInputFiles("#f-image",photos);
+ await p.waitForFunction(()=>document.querySelector(".sampleBanner img")?.naturalWidth>0);
+ await p.waitForFunction(()=>document.querySelectorAll("#sourceTiles img").length===2);
  await p.click("[data-look=Grove]");
  await p.locator(".chooseCover").last().click();
  assert.equal(await p.evaluate(()=>$("#modal").scrollWidth<=$("#modal").clientWidth+1),true);
@@ -68,6 +72,9 @@ try{
  await p.fill("#fee","25");await p.fill("#payInfo","Manual payment");
  await p.click("#createNow");await complete();
  assert.deepEqual(await p.evaluate(()=>shared),[[2,["paid"],25,"Beach.webp"]]);
+ await p.setInputFiles("#batchFiles",photos[0]);
+ await p.click("#startBatch");await complete();
+ assert.equal(await p.locator("#batchPanel button:has-text('Manage links')").count(),1);
  assert.deepEqual(errors,[]);
  console.log("Gallery creation, media, cover, groups, quality, private portfolio companion, reload, paid setup passed.");
 }finally{await browser.close()}
