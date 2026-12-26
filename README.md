@@ -1,4 +1,4 @@
-# SolvaFrame v1.3.0
+# SolvaFrame v1.3.1
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -75,3 +75,11 @@ Keep this tab open. Pause takes effect after the current file. Stop interrupts a
 Private gallery cards and photo tiles load as they approach the screen. Photos over 150 MB require downloading. Large portfolio images are automatically resized to fit the existing 1.5 MB per-image budget. Portfolio work stays separate from gallery uploads.
 
 Run tests/uploader.mjs with the same browser configuration as the design tests. It uses local demo storage and simulated cloud transfers.
+
+### Transfer recovery in 1.3.1
+
+The 20 GB limit counts selected source bytes. A signed-in studio also needs space for the uploaded versions, including unchanged videos. Original mode checks available studio storage before starting. The current plan targets are 500 MB, 1 GB and 2 GB. None can store a full 20 GB original batch.
+
+Keep the dialog open for recovery. Retry remaining restarts interrupted files. Retry saving syncs the gallery after a completed transfer without sending that file again. If a save response was lost, SolvaFrame checks the private workspace payload before retrying. Different edits from another session still trigger a conflict.
+
+Large originals use 16 MB storage segments. Continuation segments are binary objects with the same owner permissions. The gallery retains the source filename, format and per-segment integrity checks. Existing files remain readable.

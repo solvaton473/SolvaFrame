@@ -78,6 +78,50 @@ try{
  await p.fill("#f-title","Test preview");
  await p.click("#record-form button.primary");
  await p.waitForSelector(".media-card:has-text('Test preview') img");
+ // A file may finish uploading just before the gallery metadata save fails.
+ await p.evaluate(()=>{
+   batchDialog(galleryGet("trial"));
+   const originalSave=save;
+   save=()=>{dirty=true;save=()=>{dirty=false;save=originalSave;return originalSave()}};
+   addSamples(1);
+ });
+ await p.click("#startBatch");
+ await p.waitForFunction(()=>$("#startBatch").textContent==="Retry saving");
+ assert.match(await p.textContent("#selection"),/sync pending/);
+ await p.click("#startBatch");
+ await p.waitForFunction(()=>$("#transfer").textContent.includes("Upload complete"));
+ assert.equal(await p.evaluate(()=>galleryGet("trial").media.length),103);
+ assert.deepEqual(await p.evaluate(()=>{
+   const photo={name:"source.png",size:20_000_000_000,type:"image/png"};
+   const results=[checkBatch([photo],0,Infinity)];
+   for(const [n,limit] of [[1,Infinity],[0,2_000_000_000]]){
+     try{checkBatch([{...photo,size:photo.size+n}],0,limit);results.push(false)}
+     catch{results.push(true)}
+   }
+   return results;
+ }),[20_000_000_000,true,true]);
+ // Verify an acknowledged write with a lost response and a separate conflicting edit.
+ assert.deepEqual(await p.evaluate(async()=>{
+   const prevApi=api,prevUser=user,prevRevision=revision;
+   let writes=0;
+   try{
+     user={$id:"trial-owner",email:"test@example.invalid"};
+     revision="before";
+     let row={$permissions:acl(),$updatedAt:"before",payload:"old"};
+     api=async(path,method,data)=>{
+       if(method!=="PATCH")return row;
+       writes++;
+       row={...row,$updatedAt:"after",payload:data.data.payload};
+       throw Error("Connection lost after save");
+     };
+     await sync();const first=dirty;
+     await sync();const recovered=!dirty&&revision==="after";
+     row={...row,$updatedAt:"conflicting",payload:"different"};
+     await sync();
+     return [first,recovered,dirty,writes];
+   }finally{api=prevApi;user=prevUser;revision=prevRevision;dirty=false}
+ }),[true,true,true,1]);
+ console.log("Source limits, gallery save retry, lost response and conflict checks passed.");
  const cloud=await p.evaluate(async()=>{
    const originalApi=api,objects=new Map(),progress=[];
    user={$id:"upload-test"};
@@ -87,7 +131,10 @@ try{
        if(method==="DELETE"){objects.delete(path.split("/").at(-1));return}
        const id=data.get("fileId"),part=data.get("file");
        if(data.getAll("permissions[]").join()!==acl().join())throw Error("Unexpected permissions");
-       if(!objects.has(id))objects.set(id,[]);
+       if(!objects.has(id)){
+         if(objects.size>0&&(part.name!=="segment.sfshare"||part.type!=="application/octet-stream"))throw Error("Invalid continuation type");
+         objects.set(id,[]);
+       }
        const parts=objects.get(id),range=headers["Content-Range"];
        if(parts.length&&headers["X-Appwrite-ID"]!==id)throw Error("Missing chunk ID");
        const size=range?Number(range.split("/")[1]):part.size;

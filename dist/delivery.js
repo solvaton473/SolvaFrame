@@ -111,11 +111,12 @@ function sync() {
         current.$permissions.length !== acl().length
       )
         throw Error("Private permissions changed. Reload the studio.");
-      if (current.$updatedAt !== revision)
+      if (current.$updatedAt !== revision && current.payload !== payload)
         throw Error(
           "Workspace changed elsewhere. Copy your changes before reloading.",
         );
-      const saved = await api(path, "PATCH", { data: { payload } });
+      // A lost response can leave the exact pending payload already committed.
+      const saved = current.payload === payload ? current : await api(path, "PATCH", { data: { payload } });
       revision = saved.$updatedAt;
       if (payload === JSON.stringify(db)) {
         await updatePortals();
@@ -223,9 +224,11 @@ async function storeOriginal(f, report, stopped) {
       for (let pos = 0; pos < f.size; pos += ORIGINAL_BYTES) {
         if (stopped()) throw Error("Upload stopped.");
         const key = pos === 0 ? id : crypto.randomUUID();
-        const piece = new File([f.slice(pos, pos + ORIGINAL_BYTES)], f.name, {
-          type: f.type,
-        });
+        // Only the first segment has a media header. Subsequent segments
+        // are binary storage parts. The original name and type stay on the record.
+        const piece = new File([f.slice(pos, pos + ORIGINAL_BYTES)],
+          pos ? "segment.sfshare" : f.name,
+          { type: pos ? "application/octet-stream" : f.type });
         digests.push(await partDigest(piece));
         await upload(key, piece, (n) => report(pos + n), stopped);
         parts.push(key);
@@ -249,9 +252,7 @@ async function storeOriginal(f, report, stopped) {
         failed = true;
       }
     if (failed)
-      throw Error(
-        "Interrupted. Some partial files may remain in cloud storage.",
-      );
+      throw Object.assign(Error("Interrupted. Some partial files may remain in cloud storage."),{cleanup:true});
     throw err;
   }
 }
@@ -1508,7 +1509,7 @@ function emailPanel(g, s, custom) {
         if (account.$id !== user.$id)
           throw Error("Your studio session changed. Reload before sending.");
         const current = await api(rows + "/" + user.$id);
-        if (current.$updatedAt !== revision)
+        if (current.$updatedAt !== revision && current.payload !== payload)
           throw Error(
             "Your workspace changed. Reload and verify this link before sending.",
           );
@@ -3127,7 +3128,7 @@ function portalPanel(id) {
         if (dirty) throw Error("Finish saving the studio first.");
         if (revoke) {
           const current = await api(rows + "/" + user.$id);
-          if (current.$updatedAt !== revision)
+          if (current.$updatedAt !== revision && current.payload !== payload)
             throw Error("Reload before revoking. The workspace changed.");
           if (p.verified) await service("revoke", { id: p.id });
           else

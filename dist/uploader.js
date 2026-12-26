@@ -33,14 +33,14 @@ function batchDialog(g) {
   clearPreviews();
   modal("Upload media",`<section id="batchPanel">
     <div id="batchDrop"><strong>Drop files here or choose from your device</strong>
-    <small>JPG, PNG, WebP, MP4 and WebM · 20 GB per batch</small>
+    <small>JPG, PNG, WebP, MP4 and WebM · 20 GB of source files per batch</small>
     <div class="actions"><button id="chooseFiles">Add files</button><button id="chooseFolder">Add folder</button></div>
     <input hidden type="file" multiple id="batchFiles" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm">
     <input hidden type="file" multiple webkitdirectory id="batchFolder"></div>
     <div id="batchStrip"></div>
     <fieldset><legend>Photo quality</legend><div class="qualityGrid">${Object.entries(photoModes).map(([name,[,,detail]])=>
       '<label><input type="radio" name="quality" value="'+name+'" '+(name==="Original"?"checked":"")+'>'+name+'<small>'+detail+'</small></label>').join("")}</div></fieldset>
-    <p id="modeHint"></p><p id="budget" class="muted"></p>
+    <p id="modeHint"></p><p id="budget" class="muted"></p><p id="capacityHint" role="status"></p>
     <div class="batchSummary"><strong id="selection"></strong><button id="clearBatch" class="small" hidden>Clear queue</button></div>
     <progress id="meter" max="1" value="0" aria-label="Batch progress"></progress>
     <p id="transfer" role="status"></p><div id="batchErrors"></div>
@@ -58,7 +58,20 @@ function batchDialog(g) {
   const hint=()=>$("#modeHint").textContent=(mode()==="Original"?
     "Full resolution and metadata preserved.":
     "Only the resized copy is stored and available for download. Long edge capped, no upscaling. JPEG stays JPEG. PNG and WebP become still WebP where supported. Metadata is removed.")+" Videos stay unchanged.";
-  settings.onchange=hint;hint();budget();
+  // Source limits apply before encoding. Videos always count at their full size.
+  function overBudget(){
+    if(!user||!queue.length)return false;
+    const bytes=queue.reduce((n,{file})=>n+(mode()==="Original"||file.type.startsWith("video/")?file.size:0),0);
+    return bytes>Math.max(0,storageLimit()-shareUsage());
+  }
+  function checkSpace(){
+    const blocked=overBudget();
+    $("#capacityHint").textContent=blocked?
+      (mode()==="Original"?"Original exceeds your remaining storage. Choose a smaller batch or resize photos with another quality setting.":"Videos alone exceed your remaining storage. Select fewer videos."):
+      user&&queue.length&&mode()!=="Original"?"Stored size is checked after each photo is resized.":"";
+    start.disabled=busy||!queue.length||total>BATCH_BYTES||blocked;
+  }
+  settings.onchange=()=>{hint();checkSpace()};hint();budget();
   $("#chooseFiles").onclick=()=>input.click();
   $("#chooseFolder").hidden=!("webkitdirectory" in folder);
   $("#chooseFolder").onclick=()=>folder.click();
@@ -68,7 +81,7 @@ function batchDialog(g) {
   }
   function refresh(){
     label.textContent=done+" saved · "+queue.length+" pending · "+byteLabel(total)+" selected";
-    start.disabled=busy||!queue.length||total>BATCH_BYTES||dirty;
+    checkSpace();
     clear.hidden=!queue.length&&!done;
     meter.max=total||1;meter.value=completedBytes;
     start.textContent=done||queue.some(x=>x.error)?"Retry remaining":"Upload";
@@ -122,8 +135,9 @@ function batchDialog(g) {
     msg.textContent="Stopping after the current chunk…";
   };
   start.onclick=async()=>{
-    if(busy||dirty||!queue.length||total>BATCH_BYTES)return;
+    if(busy||(!dirty&&!queue.length)||total>BATCH_BYTES||(!dirty&&overBudget()))return;
     const quality=mode(),failed=[];
+    const retrySave=dirty;
     busy=true;stop=paused=false;writing++;revision++;
     lock(true);start.disabled=cross.disabled=true;pause.hidden=pause.disabled=false;
     pause.textContent="Pause";back.textContent="Stop upload";
@@ -131,9 +145,15 @@ function batchDialog(g) {
     $("#batchErrors").replaceChildren();
     let cursor=0;
     try{
+      if(retrySave){
+        msg.textContent="Retrying studio sync…";
+        await save();
+        if(dirty)throw Error("Studio sync failed. Keep this tab open and retry saving.");
+        if(overBudget())throw Error("Saved. Choose fewer files or adjust photo quality.");
+      }
       const estimate=!user && navigator.storage?.estimate?await navigator.storage.estimate().catch(()=>null):null;
       let available=user?storageLimit()-shareUsage():estimate?.quota?estimate.quota-estimate.usage:Infinity;
-      if(quality==="Original")checkBatch(queue.map(x=>x.file),0,available);
+      if(queue.length&&quality==="Original")checkBatch(queue.map(x=>x.file),0,available);
       while(cursor<queue.length&&!stop){
         if(paused){msg.textContent="Paused · Keep this tab open.";await new Promise(r=>wake=r);wake=null;}
         if(stop)break;
@@ -149,18 +169,20 @@ function batchDialog(g) {
             if(!stop&&!paused)msg.textContent=source.name+" · "+Math.floor(100*n/file.size)+"% · "+byteLabel(sent+n)+" transferred";
           },()=>stop);
         }catch(err){
-          if(stop)break;
+          if(stop&&!err.cleanup)break;
           item.error=err.message||"Upload failed";failed.push(item);cursor++;
-          if(err.code===401||err.code===403||!navigator.onLine||failed.length>=10)break;
+          if(err.cleanup||[401,403,429,507].includes(err.code)||!navigator.onLine||failed.length>=10)break;
           continue;
         }
         if(file!==source)record.quality=quality;
         galleryMedia(g).push(record);
         Object.assign(g,{count:g.media.length,approval:"Pending",status:"Review",feedback:""});
         cursor++;done++;sent+=file.size;available-=file.size;completedBytes+=source.size;
-        label.textContent=done+" saved · "+(queue.length-cursor+failed.length)+" remaining";
+        if(!stop&&!paused)msg.textContent="Saving "+source.name+" to the gallery…";
         await save();
-        if(dirty)throw Error("Workspace sync failed. Retry saving the studio before continuing.");
+        if(dirty)throw Error("File transferred but gallery changes are unsaved. Keep this tab open and retry saving.");
+        label.textContent=done+" saved · "+(queue.length-cursor+failed.length)+" remaining";
+        budget();
       }
       if(stop||failed.length){
         msg.textContent=(stop?"Stopped. ":"Some files failed. ")+done+" saved. Retry here to finish before sharing.";
@@ -176,7 +198,10 @@ function batchDialog(g) {
       busy=false;writing--;cross.disabled=back.disabled=false;pause.hidden=true;
       back.textContent="Back to gallery";dialog.removeEventListener("cancel",guard);
       lock(false);if(done&&queue.length)input.disabled=folder.disabled=$("#chooseFiles").disabled=$("#chooseFolder").disabled=true;
-      if(!queue.length){strip.replaceChildren();label.textContent=done+" files saved.";meter.value=total;start.disabled=true;clear.hidden=true;done=sent=completedBytes=total=0;}
+      if(dirty){
+        lock(true);label.textContent=done+" transferred · Studio sync pending";
+        start.textContent="Retry saving";start.disabled=false;
+      }else if(!queue.length){$("#capacityHint").textContent="";strip.replaceChildren();label.textContent=done+" files saved.";meter.value=total;start.disabled=true;clear.hidden=true;done=sent=completedBytes=total=0;}
       else refresh();
       budget();render();
     }
