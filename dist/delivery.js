@@ -1194,7 +1194,7 @@ function pickLinks(data) {
 }
 async function directoryData(g, s) {
   const info = s.root
-    ? { root: s.root, mediaKey: s.seed ? s.key : undefined }
+    ? { root: s.root, mediaKey: s.seed ? s.key : undefined, display: g.display ? galleryStyle(g.display) : undefined }
     : {
         waiting: true,
         title: g.title.slice(0, 200),
@@ -1683,6 +1683,100 @@ function emailPanel(g, s, custom) {
   };
 }
 
+// Only these values can cross the boundary into a shared gallery.
+const displayChoices = {
+  palette: ["Colour theme", "Midnight", "Ivory", "Evergreen"],
+  layout: ["Layout", "Grid", "Mosaic", "Journal"],
+  crop: ["Thumbnails", "Fill", "Full image"],
+  banner: ["Cover", "Full", "Compact", "Title only"],
+  font: ["Title style", "Classic", "Modern"],
+  tempo: ["Slide duration", "5 seconds", "3 seconds", "8 seconds", "12 seconds"],
+};
+function galleryStyle(source) {
+  const result = {};
+  for (const [key, [,first,...others]] of Object.entries(displayChoices))
+    result[key] = others.includes(source?.[key]) ? source[key] : first;
+  result.welcome = typeof source?.welcome === "string" ? source.welcome.trim().slice(0,180) : "";
+  return result;
+}
+function paintGallery(host, style) {
+  for (const key of Object.keys(displayChoices)) host.dataset[key] = style[key];
+  const message = host.querySelector(".sf-welcome");
+  message.textContent = style.welcome;
+  message.hidden = !style.welcome;
+}
+acts.galleryDisplay = (id) => {
+  const g = galleryGet(id);
+  if (!g || role !== "creator") return;
+  clearPreviews();
+  const live = () => user ? linksOf(g).filter(s =>
+    s.active && s.registered && s.root && s.route && !s.cleanup && !expiredLink(s)) : [];
+  const current = galleryStyle(g.display);
+  const choices = Object.entries(displayChoices).map(([key,[label,...values]]) =>
+    options(key,label,current[key],values)).join("");
+  modal("Client gallery display",
+    '<form id="displayEditor"><div class="sf-sample" aria-label="Gallery preview">' +
+    '<div class="sampleBanner"><small>GALLERY PREVIEW</small><h2>' + esc(g.title) +
+    '</h2></div><p class="sf-welcome"></p><div class="sampleGrid">' +
+    Array.from({length:4},()=>'<div class="sampleFrame"></div>').join("") +
+    '</div></div><div class="form-grid">' + choices + '</div>' +
+    field("welcome","Welcome message for clients (optional, 180 characters)","textarea",current.welcome) +
+    '<p class="muted">This design applies to future links for this gallery. Choose a cover photo in link settings. Keep private details out of the welcome message.</p>' +
+    (live().length ? '<label class="agreement"><input name="updateLinks" type="checkbox"> Also update ' +
+      live().length + ' active link(s) on next open. Files and access stay the same.</label>' : '') +
+    '<p role="status"></p><div class="actions"><button class="primary">Save display</button>' +
+    '<button type="button" id="displayReset">Reset preview</button><button type="button" data-act="close">Cancel</button></div></form>');
+  const editor = $("#displayEditor"), sample = editor.querySelector(".sf-sample");
+  editor.elements.welcome.maxLength = 180;
+  const preview = () => paintGallery(sample,galleryStyle(Object.fromEntries(new FormData(editor))));
+  editor.oninput = preview;
+  $("#displayReset").onclick = () => {
+    for (const [k,v] of Object.entries(galleryStyle())) editor.elements[k].value = v;
+    preview();
+  };
+  preview();
+  const photos = galleryMedia(g).filter(m => m.type.startsWith("image/") && !m.parts && m.size <= 5000000);
+  sample.querySelectorAll(".sampleFrame").forEach(async (frame,i) => {
+    const m = photos[i];
+    if (!m) return;
+    try {
+      const blob = await readOriginalPart(m,m.id);
+      if (!frame.isConnected || !blob) return;
+      const img = new Image();
+      img.alt = "";
+      img.src = URL.createObjectURL(blob);
+      previewUrls.push(img.src);
+      frame.append(img);
+      if (!i) sample.querySelector(".sampleBanner").prepend(img.cloneNode());
+    } catch { /* Keep the example tile when a preview is unavailable. */ }
+  });
+  editor.onsubmit = async e => {
+    e.preventDefault();
+    const status = editor.querySelector('[role=status]');
+    if (writing || dirty) { status.textContent = "Finish saving your workspace first."; return; }
+    const values = Object.fromEntries(new FormData(editor));
+    const targets = values.updateLinks ? live() : [];
+    try {
+      await lockGallery(async () => {
+        g.display = galleryStyle(values);
+        await linkSave();
+        let failed = 0;
+        for (const link of targets) {
+          try {
+            status.textContent = "Updating gallery display…";
+            const data = await directoryData(g,link);
+            await api(linkRows + "/" + link.route,"PATCH",{data});
+          } catch { failed++; }
+        }
+        if (failed) throw Error("Saved for future links. " + failed + " active link(s) could not be updated. Retry or check Manage links.");
+      });
+      close();
+      render();
+      toast(targets.length ? "Gallery display and active links updated." : "Display saved for future links.");
+    } catch (err) { status.textContent = err.message; }
+  };
+};
+
 function sharePanel(id, warning = "") {
   const g = galleryGet(id);
   if (!g || role !== "creator") return;
@@ -1787,7 +1881,7 @@ function sharePanel(id, warning = "") {
     "Gallery links",
     "<h3>" +
       esc(g.title) +
-      '</h3><p class="muted">Each link shares one snapshot. Later uploads stay private. To replace a snapshot, revoke its link and create another.</p><div class="actions"><button id="addFiles" class="primary">Upload media</button><button id="backGallery">Back to gallery</button></div><p id="linkMsg" role="status"></p>' +
+      '</h3><p class="muted">Each link shares one snapshot. Later uploads stay private. To replace a snapshot, revoke its link and create another.</p><div class="actions"><button id="addFiles" class="primary">Upload media</button><button id="customizeLink">Customize display</button><button id="backGallery">Back to gallery</button></div><p id="linkMsg" role="status"></p>' +
       cards +
       (picker
         ? '<form id="extraLinks">' +
@@ -1798,6 +1892,7 @@ function sharePanel(id, warning = "") {
   bindPicker();
   const msg = $("#linkMsg");
   msg.textContent = warning;
+  $("#customizeLink").onclick = () => acts.galleryDisplay(id);
   $("#backGallery").onclick = () => galleryView(id);
   $("#addFiles").onclick = () => batchDialog(g);
   async function work(action) {
@@ -2027,7 +2122,7 @@ async function openShared(fragment) {
     }
     const readJSON = async (id, key) =>
       JSON.parse(new TextDecoder().decode(await read(id, key)));
-    let rootId = match[1];
+    let rootId = match[1], sharedDisplay;
     if (fragment.startsWith("#share=")) {
       const response = await fetch(endpoint + linkRows + "/" + rootId, {
         credentials: "omit",
@@ -2068,8 +2163,10 @@ async function openShared(fragment) {
         return;
       }
       rootId = ref.root;
+      sharedDisplay = ref.display;
     }
     const root = await readJSON(rootId, master);
+    const style = galleryStyle(sharedDisplay);
     const proof = root.mode === "view",
       paid = root.mode === "paid";
     if (!["view", "download", "paid"].includes(root.mode)) throw Error();
@@ -2134,18 +2231,23 @@ async function openShared(fragment) {
         (list.length === 1 ? " FILE" : " FILES") +
         "</small><h1>" +
         esc(root.title) +
-        '</h1><button id="sfPlay">▶ &nbsp; Slideshow</button></div></div>' +
+        '</h1><button id="sfPlay">▶ &nbsp; Slideshow</button></div></div><p class="sf-welcome" hidden></p>' +
         (expiresAt
           ? '<p class="muted">Available until ' +
             esc(new Date(expiresAt).toLocaleString()) +
             "</p>"
           : "") +
-        '<div class="sf-tools"><button id="sfAll" aria-pressed="true">All files</button><button id="sfPicks" aria-pressed="false"></button><button id="sfShare">Share favourites</button>' +
+        '<div class="sf-tools"><label class="sf-layout">Layout <select id="sfLayout"><option>Grid</option><option>Mosaic</option><option>Journal</option></select></label><button id="sfAll" aria-pressed="true">All files</button><button id="sfPicks" aria-pressed="false"></button><button id="sfShare">Share favourites</button>' +
         (proof
           ? ""
           : '<button id="sfZip" class="primary">Download all (.zip)</button>') +
         '</div><p id="sfStatus" role="status"></p><div id="sfGrid"></div><div id="sfNone" hidden>No favourites yet. Select the heart on a photo or video.</div>' +
         '<dialog id="sfLight" aria-label="Gallery slideshow"><div class="sf-strip"><span id="slideName"></span><button id="slideHeart"></button><button id="slideFull">Full screen</button><button id="slideClose" aria-label="Close slideshow">✕</button></div><div id="slideArt"></div><div class="sf-strip"><button id="slidePrev" aria-label="Previous">←</button><button id="slidePlay">Play</button><button id="slideNext" aria-label="Next">→</button></div></dialog>';
+      paintGallery(guest,style);
+      $("#sfLayout").value = style.layout;
+      $("#sfLayout").onchange = e => {
+        guest.dataset.layout = galleryStyle({layout:e.target.value}).layout;
+      };
       const grid = $("#sfGrid"),
         status = $("#sfStatus"),
         light = $("#sfLight"),
@@ -2390,7 +2492,7 @@ async function openShared(fragment) {
         running = value;
         clearTimeout(timer);
         $("#slidePlay").textContent = running ? "Pause" : "Play";
-        if (value) timer = setTimeout(() => move(1), 5000);
+        if (value) timer = setTimeout(() => move(1), parseInt(style.tempo,10)*1000);
       }
       async function display(i) {
         const seq = ++version,

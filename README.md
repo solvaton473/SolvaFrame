@@ -1,4 +1,4 @@
-# SolvaFrame v1.1.4
+# SolvaFrame v1.1.5
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -49,3 +49,11 @@ The client requests a time, then the studio reviews scope and prepares a quote. 
 Add the request as pending, then use Prepare quotation in Booking inbox. The client opens My requests, reviews the session and accepts the quoted total, required deposit and terms. Refresh the inbox after acceptance. Issue the invoice and record funds received externally, using a unique receipt reference. Review booking and confirm after the required deposit is met. The same invoice carries forward. Use Sync quotation and payments to retry a failed status update. Revised quotations require new acceptance. Existing offline agreements can still be recorded directly before any in-app quotation is shared.
 
 Run node tests/booking-login.mjs with the local test server and Chromium configuration above. This simulates email-code retries and Google callbacks. Provider consent and inbox delivery require live verification.
+
+### Client gallery display
+
+In Client galleries, choose Customize display. Preview the theme, layout, image fit, cover height and title style. Add a short client-facing message and choose the interval for the slideshow. Preview tiles use small photos when available and placeholders otherwise. Cover photo selection stays in link settings.
+
+Saving applies the design to future links for that gallery. Select the checkbox to update active share links on the next open. This updates the encrypted display settings while keeping the original file selection and access controls. Older direct links keep their original design. Clients can switch layouts during viewing without changing the studio default.
+
+Run node tests/gallery-display.mjs alongside the local browser tests.
