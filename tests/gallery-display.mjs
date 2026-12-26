@@ -15,6 +15,7 @@ try {
     state.galleries.push({id:"trial",title:"Coast",client:"Test",kind:"portrait",media:[],status:"Review"});
     go("galleries");
   });
+  await p.locator("#galleryMenu-trial").locator("..").hover();
   await p.click('[data-act=galleryDisplay][data-id=trial]');
   await p.click("[data-look=Coast]");
   await p.waitForSelector(".sf-sample[data-banner=Split][data-spacing=Airy]");
@@ -49,6 +50,7 @@ try {
     go("galleries");
   });
   for(const apply of [false,true]){
+    await p.locator("#galleryMenu-trial").locator("..").hover();
     await p.click('[data-act=galleryDisplay][data-id=trial]');
     await p.selectOption("#f-palette",apply?"Ivory":"Evergreen");
     if(apply) await p.check("input[name=updateLinks]");

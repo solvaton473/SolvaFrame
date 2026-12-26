@@ -253,7 +253,7 @@ function autoPhotos(root,jobs){
           if(job.proof)file=await proofImage(file,"SOLVAFRAME • PROOF");
           const thumb=await resizePhoto(file,job.cover?680:1000,.85);
           if(!box.isConnected)return;
-          const img=new Image();img.alt=job.m.name;img.decoding="async";
+          const img=new Image();img.alt=job.cover?"":job.m.name;img.decoding="async";
           img.src=URL.createObjectURL(thumb);
           img.onload=img.onerror=()=>URL.revokeObjectURL(img.src);
           box.replaceChildren(img);
@@ -261,7 +261,11 @@ function autoPhotos(root,jobs){
           if(!box.isConnected)return;
           const retry=document.createElement("button");
           retry.textContent="Retry preview";retry.onclick=()=>observer.observe(box);
-          box.replaceChildren(e.message||"Preview unavailable",retry);
+          const menu=box.closest(".galleryTile")?.querySelector(".tileMenu");
+          if(menu){
+            retry.onclick=()=>{retry.remove();observer.observe(box)};
+            menu.append(retry);
+          }else box.replaceChildren(e.message||"Preview unavailable",retry);
         }
       });
     }

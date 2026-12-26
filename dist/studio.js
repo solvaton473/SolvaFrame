@@ -549,6 +549,7 @@ function render() {
   $("#crumb").textContent = nav.find((n) => n[0] === page)?.[1] || "Overview";
   $("#role").value = role;
   $("#content").innerHTML = views[page]();
+  if(page==="galleries")bindGalleryTiles();
   if(typeof previewCards==="function")previewCards();
 }
 const views = {
@@ -710,29 +711,6 @@ const views = {
             .join("")}</div>`,
       )
       .join("")}</div>`,
-  galleries: () =>
-    heading(
-      role === "creator" ? "Client galleries" : "My galleries",
-      role === "creator"
-        ? "Create delivery collections and review status."
-        : "Review the collections shared with your demo account.",
-      role === "creator"
-        ? button("＋ Create gallery", "newGallery", "", "primary")
-        : "",
-    ) +
-    `<div class="notice">Demo galleries contain sample metadata and optional local preview images only. Secure media delivery requires live storage and authentication.</div><div class="grid three">${
-      state.galleries
-        .filter(
-          (g) =>
-            role === "creator" ||
-            (g.client === "Demo Client" && g.status === "Ready"),
-        )
-        .map(
-          (g) =>
-            `<div class="card media-card">${(g.coverId || !g.image) && g.media?.some(m=>m.type.startsWith("image/")) ? `<div class="cover" data-gallery-cover="${esc(g.id)}">Loading preview…</div>` : cover(g.kind, g.kind, g.image)}<div class="media-body"><h3>${esc(g.title)}</h3><p class="muted">${esc(g.client)} · ${g.count} item${g.count === 1 ? "" : "s"} (declared)</p>${pill(g.status)}<div class="actions">${button("View gallery", "viewGallery", g.id, "small primary")}${role === "creator" ? button("Change status", "toggleGallery", g.id, "small") : button(g.favorites ? "♥ Saved" : "♡ Favourite", "favoriteGallery", g.id, "small")}</div></div></div>`,
-        )
-        .join("") || empty("No galleries")
-    }</div>`,
   clients: () =>
     heading(
       "Clients",
@@ -2153,23 +2131,57 @@ function galleryForm(id) {
     Object.assign(g,d);
   });
 }
+function galleryTile(g){
+  const id=esc(g.id),name=esc(g.title);
+  const fromMedia=(g.coverId||!g.image)&&g.media?.some(m=>m.type.startsWith("image/"));
+  const actions=button("Open gallery","viewGallery",g.id,"primary")+
+    (role==="creator"?button(hasLinks(g)?"Manage links":"Share link","linkPanel",g.id)+
+      button("Customize display","galleryDisplay",g.id)+button("Edit","editGallery",g.id):"");
+  return `<article class="galleryTile">
+    <div class="cover ${esc(g.kind)}" ${fromMedia?'data-gallery-cover="'+id+'"':""}>${!fromMedia&&g.image?'<img loading="lazy" alt="" src="'+esc(g.image)+'">':""}</div>
+    <h3><button type="button" class="tileTitle" aria-expanded="false" aria-controls="galleryMenu-${id}">${name}</button></h3>
+    <div id="galleryMenu-${id}" class="tileMenu" role="group" aria-label="Options for ${name}" hidden>${actions}</div>
+  </article>`;
+}
+function bindGalleryTiles(){
+  for(const tile of document.querySelectorAll("#content .galleryTile")){
+    const title=tile.querySelector(".tileTitle"),menu=tile.querySelector(".tileMenu");
+    function reveal(open){
+      menu.hidden=!open;
+      title.setAttribute("aria-expanded",String(open));
+    }
+    let touch=false;
+    tile.onpointerenter=e=>{if(e.pointerType==="mouse")reveal(true)};
+    tile.onpointerleave=e=>{
+      if(e.pointerType==="mouse"&&!tile.querySelector(":focus-visible"))reveal(false);
+    };
+    tile.addEventListener("focusin",e=>{if(e.target.matches(":focus-visible"))reveal(true)});
+    tile.addEventListener("focusout",e=>{if(!tile.contains(e.relatedTarget))reveal(false)});
+    tile.onkeydown=e=>{
+      if(e.key==="Escape"){title.focus({preventScroll:true});reveal(false)}
+    };
+    title.onpointerdown=e=>{touch=e.pointerType!=="mouse"};
+    title.onclick=e=>{
+      if(e.detail&&(touch||matchMedia("(hover:none)").matches))reveal(menu.hidden);
+      else menu.querySelector('[data-act="viewGallery"]').click();
+    };
+    menu.onclick=e=>{if(e.target.closest("button"))reveal(false)};
+  }
+}
+document.addEventListener("pointerdown",e=>{
+  for(const menu of document.querySelectorAll(".galleryTile .tileMenu:not([hidden])")){
+    if(!menu.parentElement.contains(e.target)){
+      menu.hidden=true;
+      menu.parentElement.querySelector(".tileTitle").setAttribute("aria-expanded","false");
+    }
+  }
+});
 views.galleries = () => {
-  let gs = state.galleries.filter((g) => galleryAccess(g) && matches(g));
-  return (
-    heading(
-      role === "creator" ? "Client galleries" : "My galleries",
-      "Organize photos and videos by client.",
-      role === "creator"
-        ? button("＋ Create gallery", "newGallery", "", "primary")
-        : "",
-    ) +
-    `<div class="notice">${user ? "Create view-only, download and paid links together when you create a gallery." : "Local demo only · media is stored in this browser, not in the cloud. Role switching is not authentication. Do not upload confidential media. Watermarked proofs are not DRM."}</div><div class="grid stats">${metric("Collections", gs.length, "Accessible galleries", "galleries")}${metric(
-      "Media files",
-      gs.reduce((n, g) => n + galleryMedia(g).length, 0),
-      "Attached files",
-      "portfolio",
-    )}${metric("Awaiting review", gs.filter((g) => g.shared && g.approval === "Pending").length, "Client feedback", "clients")}${metric("Approved", gs.filter((g) => g.approval === "Approved").length, "Local approvals", "projects")}</div>${filters()}<div class="grid three">${gs.map((g) => `<div class="card media-card">${(g.coverId || !g.image) && g.media?.some(m=>m.type.startsWith("image/")) ? `<div class="cover" data-gallery-cover="${esc(g.id)}">Loading preview…</div>` : cover(g.kind, g.kind, g.image)}<div class="media-body"><h3>${esc(g.title)}</h3><p class="muted">${esc(g.client)} · ${galleryMedia(g).length} attached files</p>${pill(g.status)} ${pill(g.approval || "Pending")}<p class="subtle">${hasLinks(g) ? linksOf(g).length + (linksOf(g).length === 1 ? " link" : " links") : g.shared ? "Shared with demo client" : "Not shared"}</p><div class="actions">${button("Open gallery", "viewGallery", g.id, "small primary")}${role === "creator" ? button(hasLinks(g) ? "Manage links" : "Share link", "linkPanel", g.id, "small") + button("Customize display", "galleryDisplay", g.id, "small") + button("Edit", "editGallery", g.id, "small") : ""}</div></div></div>`).join("") || empty("No galleries available")}</div>`
-  );
+  const galleries=state.galleries.filter(g=>galleryAccess(g)&&matches(g));
+  return heading(role==="creator"?"Client galleries":"My galleries",
+    !user?"Demo media stays on this device. Use sample files only.":"",
+    role==="creator"?button("＋ Create gallery","newGallery","","primary"):"")+
+    filters()+'<div class="galleryShelf">'+(galleries.map(galleryTile).join("")||empty("No galleries available"))+'</div>';
 };
 function galleryView(id) {
   const g = galleryGet(id);

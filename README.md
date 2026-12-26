@@ -1,4 +1,4 @@
-# SolvaFrame v1.5.1
+# SolvaFrame v1.5.2
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -109,3 +109,7 @@ Run tests/create.mjs with the same local setup as the other browser tests. Paid 
 The selected cover and first three photo previews load even when the file list is below the visible part of a mobile form. Larger selections continue to load thumbnails on demand. Uploading another batch in the same dialog keeps a single Manage links action. The All files control now reflects an active group filter.
 
 The live QA run used an isolated studio and synthetic images and video. It covered the three password-protected sharing modes, manual paid unlock, individual files, group and selection ZIPs, a later private upload, presentation updates on existing links, portfolio drafts and temporary publication. No payment processor was used.
+
+### Gallery cards in 1.5.2
+
+Each card shows the cover and name. Hover or use Tab to reveal actions. Tap the cover on touchscreens. Press Escape or tap outside to dismiss. Client and review details appear inside the gallery.

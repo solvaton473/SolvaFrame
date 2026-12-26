@@ -957,3 +957,21 @@ dialog.folioLight{background:#111;color:#fff;padding:16px 4vw;border:0;border-ra
 .newCollection .sampleBanner h2{font-size:clamp(20px,2.5vw,28px)}
 .newCollection .sf-sample[data-banner="Compact"] .sampleBanner{min-height:85px}
 .newCollection .sf-sample[data-banner="Title only"] .sampleBanner{min-height:0}
+
+/* Gallery shelf */
+.galleryShelf{display:grid;gap:26px 20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,285px),1fr));margin-block:22px}
+.galleryTile{position:relative;min-width:0;align-self:start;isolation:isolate}
+.galleryTile .cover{height:auto;aspect-ratio:4/3;border-radius:15px;padding:0}
+.galleryTile h3{margin:0;padding:0}
+.galleryTile .tileTitle{display:block;width:100%;background:none;border:0;padding:13px 5px 3px;line-height:1.35;font:inherit;font-weight:600;text-align:center;overflow-wrap:anywhere;color:inherit}
+.tileTitle::before{content:"";position:absolute;inset:0;border-radius:15px}
+.tileTitle:focus-visible::before{outline:2px solid #ffd181;outline-offset:3px}
+.tileMenu[hidden]{display:none}
+.tileMenu{position:absolute;inset:0 0 auto;aspect-ratio:4/3;display:grid;grid-template-columns:repeat(2,minmax(0,132px));align-content:center;justify-content:center;gap:9px;padding:12px;background:#090b10a8;backdrop-filter:blur(3px);border-radius:15px;pointer-events:none}
+.tileMenu button{pointer-events:auto;min-height:42px;padding:10px 13px;font-size:13px}
+.tileMenu button:not(.primary){color:#fff;border:1px solid #ffffff59;background:#18191be6}
+.tileMenu button:not(.primary):hover{border-color:#ffcd79;background:#35312c}
+.tileMenu button:focus-visible{outline:2px solid white;outline-offset:2px}
+@media(max-width:380px){.tileMenu{gap:6px;padding:6px}.tileMenu button{font-size:12px;padding:7px 9px}}
+.tileMenu button:only-child,.tileMenu button:last-child:nth-child(odd){grid-column:1/-1;justify-self:center}
+.tileMenu button{padding-inline:6px}
