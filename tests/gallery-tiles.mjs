@@ -16,7 +16,7 @@ try{
        const m=await storeOriginal(file,()=>{},()=>false);
        m.name="File "+i;m.groupId=i<2?"a":"b";media.push(m);
      }
-     state.galleries.unshift({id:"trial",title:"The ceremony",kind:"wedding",client:"Demo Client",shared:true,status:"Review",media,groups:[{id:"a",name:"First"},{id:"b",name:"Second"}],coverId:media[1].id,display:{...looks.Coast,welcome:"Welcome"}});
+     state.galleries.unshift({id:"trial",title:"The ceremony",kind:"wedding",client:"Demo Client",shared:true,status:"Review",media,groups:[{id:"a",name:"First"},{id:"b",name:"Second"}],coverId:media[1].id,display:{...looks.Editorial,welcome:"Welcome"}});
      state.studio.site={design:looks.Noir};
      const pic=await imageData(file);state.portfolio.forEach(x=>x.image=pic);
      go("galleries");
@@ -36,9 +36,11 @@ try{
    await use(tile.locator(".cover"));
    await p.waitForSelector("#heroArt img");
    assert.equal(await p.locator("#sfGrid article").count(),3);
+   assert.deepEqual(await p.locator("#sfGrid article").evaluateAll(nodes=>nodes.map(n=>n.dataset.span)),["6","3","3"]);
    assert.equal(await p.textContent(".sf-welcome"),"Welcome");
    await p.selectOption(".collectionPreview select","0");
    assert.equal(await p.locator("#sfGrid article:visible").count(),2);
+   assert.deepEqual(await p.locator("#sfGrid article:visible").evaluateAll(nodes=>nodes.map(n=>n.dataset.span)),["6","6"]);
    await use(p.locator("#sfGrid .sf-photo").first());await p.waitForSelector(".previewFrame img");
    await p.keyboard.press("ArrowRight");assert.equal(await p.textContent(".folioLight strong"),"File 1");
    await p.keyboard.press("Escape");await close();

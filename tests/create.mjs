@@ -69,6 +69,10 @@ try{
  await p.fill("#f-title","Paid collection");await p.fill("#f-client","Mock client");
  await p.setInputFiles("#f-image",photos);
  await p.click(".startSharing summary");await p.check("[name=share_paid]");
+ assert.match(await p.innerText("#accessHint"),/No sign-in/);
+ await p.click(".sf-options summary");await p.fill("#galleryPassword","QA example only");
+ assert.match(await p.innerText("#accessHint"),/link and password/);
+ await p.fill("#galleryPassword","");
  await p.fill("#fee","25");await p.fill("#payInfo","Manual payment");
  await p.click("#createNow");await complete();
  assert.deepEqual(await p.evaluate(()=>shared),[[2,["paid"],25,"Beach.webp"]]);

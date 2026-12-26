@@ -1038,3 +1038,10 @@ body:has(.collectionPreview[open]){overflow:hidden}
 [data-frame="White mat"]{--mat:clamp(4px,1vw,14px) solid white}
 [data-frame="Black mat"]{--mat:clamp(4px,1vw,14px) solid #111}
 [data-frame]:not([data-frame=None]) :is(.sf-photo,.sampleFrame,.folioPhoto,.folioText){box-sizing:border-box;border:var(--mat)!important}
+
+/* Keep gallery text and controls legible on light and dark themes. */
+.sf-guest .sf-caption small,.sf-guest .sf-meta small,.sf-guest .sf-tools label{color:inherit}
+.sf-guest[data-palette] .sf-tools select{background:var(--tile);color:var(--text);border-color:var(--edge)}
+body:has(>main.sf-guest[data-palette=Rose]){background:#fff1ed}
+body:has(>main.sf-guest[data-palette=Sand]){background:#f5ebd9}
+body:has(>main.sf-guest[data-palette=Ocean]){background:#0b2337}

@@ -84,6 +84,7 @@ function openCollectionPreview(id,portfolio,menu){
     button.onclick=e=>{if(!e.target.closest(".retryPhoto"))openMediaPreview(items,visible,i,proof)};
     cards[i]=card;grid.append(card);
   }
+  arrangeRows(guest);
   observer=autoPhotos(guest,jobs);
   const filter=guest.querySelector("select");
   if(filter)filter.onchange=()=>{

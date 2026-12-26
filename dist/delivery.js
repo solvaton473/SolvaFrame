@@ -995,6 +995,7 @@ function linkPicker(g) {
     '<p class="muted" id="proofHelp" hidden>Watermarked photos and silent clips up to 20 seconds. Video proofs require supported videos up to 500 MB. Screenshots are possible.</p>' +
     '<p id="downloadHelp" hidden>Anyone with the download link gets the uploaded files for free, even if a separate paid link exists. Share it only with intended recipients.</p>' +
     '<fieldset disabled hidden id="paidFields" style="padding:0;border:0"><p>Confirm payment yourself before sending the unlock code.</p><div class="field"><label for="fee">Price in EC$</label><input id="fee" name="share_fee" type="number" required min="0.01" max="999999" step="0.01"></div><div class="field"><label for="payInfo">Payment instructions</label><textarea required maxlength="600" name="share_info" id="payInfo" placeholder="How to pay and receive the code"></textarea></div></fieldset>' +
+    '<p id="accessHint" class="muted" role="status"></p>' +
     protectionFields(g) +
     "<small>Each link uses extra storage. Each can be revoked separately.</small></fieldset>"
   );
@@ -1002,6 +1003,15 @@ function linkPicker(g) {
 function bindPicker() {
   const box = $(".link-options");
   if (!box) return;
+  const accessHint = () => {
+    const selected = box.querySelector("input[name^=share_][type=checkbox]:checked");
+    const hint = box.querySelector("#accessHint");
+    hint.hidden = !selected;
+    hint.textContent = !selected ? "" : box.querySelector("#galleryPassword").value
+      ? "Recipients need the link and password. Send them separately. Paid galleries also require an unlock code."
+      : "No sign-in required. Anyone with a view or download link can open it. Paid photos require an unlock code. Add a password below to protect the link.";
+  };
+  box.querySelector("#galleryPassword").addEventListener("input",accessHint);
   box.onchange = (e) => {
     const all = box.querySelector("#allLinkModes"),
       modes = [...box.querySelectorAll("input[type=checkbox][name]")];
@@ -1016,6 +1026,7 @@ function bindPicker() {
     $("#paidFields").disabled = $("#paidFields").hidden = !selected("paid");
     $("#downloadHelp").hidden = !selected("download");
     $("#proofHelp").hidden = !selected("view");
+    accessHint();
   };
   box.onchange({ target: null });
 }
@@ -1640,7 +1651,8 @@ function sharePanel(id, warning = "") {
               .join("") +
             "</ol></details>"
           : "") +
-        (s.locked ? "<p>🔒 Password required</p>" : "") +
+        (ready ? "<p>" + (s.locked ? "Password required" : "No password · Anyone with the link can open this page") +
+          (s.mode==="paid" ? " · Unlock code required for files" : "") + "</p>" : "") +
         (s.until
           ? "<p>Expires " + esc(new Date(s.until).toLocaleString()) + "</p>"
           : "") +

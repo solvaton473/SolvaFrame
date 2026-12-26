@@ -1,4 +1,4 @@
-# SolvaFrame v1.6.0
+# SolvaFrame v1.6.1
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -123,3 +123,7 @@ Cards show the cover and name. Hover or use Tab to reach the controls. Click or 
 Choose Customize display for a gallery or Design portfolio for your site. Select Mixed under Layout, then choose up to three rows. Try Editorial, Lagoon or Bloom for a starting point. The sequence repeats in display order and adapts to the available width. Filters recalculate the rows. Full image preserves uncropped photos within each frame.
 
 Save the design. To change existing gallery links, select the active link update option. Publish the portfolio again when you want visitors to see its new design.
+
+### Gallery access and preview fixes in 1.6.1
+
+The studio applies mixed rows when the gallery first opens and after filtering. Gallery links do not require an account. Anyone with a full view or download link can use it unless password protection is enabled or the link is expired or revoked. Paid photos also require the unlock code. Send passwords separately. Revocation prevents new visits and cannot recall copies already saved.
