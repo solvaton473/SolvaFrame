@@ -1,4 +1,4 @@
-# SolvaFrame v1.1.3
+# SolvaFrame v1.1.4
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -47,3 +47,5 @@ The client requests a time, then the studio reviews scope and prepares a quote. 
 ### Quotation and manual deposit
 
 Add the request as pending, then use Prepare quotation in Booking inbox. The client opens My requests, reviews the session and accepts the quoted total, required deposit and terms. Refresh the inbox after acceptance. Issue the invoice and record funds received externally, using a unique receipt reference. Review booking and confirm after the required deposit is met. The same invoice carries forward. Use Sync quotation and payments to retry a failed status update. Revised quotations require new acceptance. Existing offline agreements can still be recorded directly before any in-app quotation is shared.
+
+Run node tests/booking-login.mjs with the local test server and Chromium configuration above. This simulates email-code retries and Google callbacks. Provider consent and inbox delivery require live verification.

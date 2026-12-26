@@ -532,18 +532,28 @@ function login() {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const btn = form.querySelector("button");
+    if (btn.disabled) return;
     btn.disabled = true;
+    const retry = form.querySelector("#changeEmail");
+    if (retry) retry.disabled = true;
     $("#error").textContent = "Please wait…";
     try {
       if (!id) {
+        const email = form.querySelector("#email").value.trim();
         const token = await api("/account/tokens/email", "POST", {
           userId: "unique()",
-          email: $("#email").value.trim(),
+          email,
         });
+        if (!form.isConnected) return;
         id = token.userId;
         form.innerHTML =
-          '<div class="field"><label for="otp">Code from your email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" required></div><button class="primary">Continue</button>';
-        $("#error").textContent = "Check your inbox for the sign-in code.";
+          '<div class="field"><label for="otp">Code from your email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" required></div><button class="primary">Continue</button><button type="button" id="changeEmail" class="ghost">Change email or request a new code</button>';
+        $("#changeEmail").onclick = () => {
+          login();
+          $("#email").value = email;
+          $("#email").select();
+        };
+        $("#error").textContent = "Enter the latest code sent to " + email + ".";
         $("#otp").focus();
       } else {
         await api("/account/sessions/token", "POST", {
@@ -553,8 +563,11 @@ function login() {
         location.replace(entry);
       }
     } catch (e) {
-      $("#error").textContent = e.message;
+      if (form.isConnected) $("#error").textContent = id && (e.code === 401 || e.code === 400)
+        ? "That code was invalid or expired. Try the latest code or request a new one."
+        : e.message;
     } finally {
+      if (retry) retry.disabled = false;
       btn.disabled = false;
     }
   };

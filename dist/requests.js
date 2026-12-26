@@ -271,6 +271,11 @@ async function visitorPanel(host, site, slug) {
     if (requestsOnly)
       zone.querySelector("button").textContent = "Sign in to see your requests";
     zone.querySelector("button").onclick = login;
+    if (params.has("failed") || params.has("secret")) {
+      zone.insertAdjacentHTML("afterbegin", '<p role="alert">Google sign-in did not finish. Try again in this tab or use an email code.</p>');
+    } else if (e.code !== 401) {
+      zone.insertAdjacentHTML("afterbegin", '<p role="alert">Could not check your session. Refresh before signing in again.</p>');
+    }
     return;
   }
   user = account;
