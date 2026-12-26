@@ -11,7 +11,10 @@ let revision,
 const note = document.querySelector("[role=note]");
 const home = location.origin + location.pathname;
 const invite = new URLSearchParams(location.search).get("invite");
-const portfolioSlug = new URLSearchParams(location.search).get("portfolio");
+// Add a hostname only after DNS, certificate and Appwrite platform verification.
+const studioHosts = Object.freeze({});
+const portfolioSlug = new URLSearchParams(location.search).get("portfolio") ||
+  (!location.hash&&!location.search?studioHosts[location.hostname]?.slug:null);
 const requestsOnly =
   !portfolioSlug &&
   new URLSearchParams(location.search).get("requests") === "mine";
@@ -531,6 +534,7 @@ async function openStudio() {
     $(".role").hidden = true;
     $("#role").disabled = true;
     studioSetup();
+    loginNotice();
     if (membership.admin) navs.creator.push(["platform", "Administration"]);
     document.body.classList.add("private");
     document
@@ -587,11 +591,11 @@ async function unseal(blob, key, id) {
   );
 }
 const linkUrl = (s) =>
-  home +
+  (s.recipient?brandedOrigin():home) +
   (s.recipient ? "?v=1.7.0" : "?v=0.8.0") +
   (s.recipient ? "#recipient=" + s.route : s.route ? "#share=" + s.route : "#gallery=" + s.root) +
   "." +
-  (s.seed || s.key);
+  (s.seed || s.key) + (s.alias?"/"+s.alias:"");
 const shareUsage = () =>
   state.galleries.reduce(
     (n, g) =>
@@ -677,7 +681,7 @@ async function videoProof(m) {
       ctx.fillStyle = "white";
       ctx.textAlign = "center";
       ctx.fillText(
-        "SOLVAFRAME • PROOF",
+        (state.studio.watermark||"SOLVAFRAME")+" • PROOF",
         canvas.width / 2,
         canvas.height * 0.52,
       );
@@ -796,12 +800,20 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
       });
     }
     s.mediaIds = g.media.map((m) => m.id);
+    if(entry?.recipient){
+      const proof=randomHex(32);
+      listing[0].reviewProof=proof;
+      s.reviewHash=await partDigest(new Blob([proof]));
+      const music=linkMusic.get(entry);
+      if(music)listing[0].music=await putCopy(music,content,s);
+    }
     const index = await putCopy(jsonBlob(listing), content, s);
     s.root = await putCopy(
       jsonBlob({
         mode,
         title: g.title,
         studio: state.studio.name,
+        identity: publicIdentity(),
         count: s.count,
         amount,
         instructions,
@@ -861,6 +873,8 @@ async function protectLinks(data) {
   const choices = pickLinks(data);
   if (!choices.length) return choices;
   const recipient = oneAddress(data.galleryRecipient || data.deliveryEmail || "").toLowerCase();
+  const music=data.galleryMusic;
+  if(music?.size && (music.size>12000000||music.type!=="audio/mpeg"))throw Error("Choose an MP3 up to 12 MB.");
   const password = data.emailOnly ? "" : data.galleryPassword || "";
   if (!data.emailOnly && password.trim().length < 10)
     throw Error("Choose a password with at least 10 characters.");
@@ -868,6 +882,11 @@ async function protectLinks(data) {
   if (data.expires && (!Number.isFinite(until) || until <= Date.now()))
     throw Error("Choose a future expiration time.");
   for (const s of choices) {
+    if(music?.size)linkMusic.set(s,music);
+    if(data.shareAlias){
+      s.alias=data.shareAlias.trim().toLowerCase();
+      if(!/^[a-z0-9-]{1,48}$/.test(s.alias))throw Error("Use letters, digits or dashes for the link label.");
+    }
     s.recipient = recipient;
     s.seed = randomHex(32);
     s.until = until;
@@ -918,6 +937,7 @@ function protectionFields(g) {
   return (
     '<fieldset id="recipientSettings" disabled hidden><legend>Private access</legend>' +
     (g.id ? field("galleryRecipient","Invited email","email",clientAddress(g),req) : '<p>Only the client email entered above can open these links.</p>') +
+    '<div class="field"><label>Link label (optional)<input name="shareAlias" maxlength="48" placeholder="summer-portraits"></label></div>' +
     '<label><input type="checkbox" name="emailOnly" id="emailOnly"> Use verified email without a gallery password</label>' +
     '<div class="field"><label for="galleryPassword">Gallery password</label><input id="galleryPassword" name="galleryPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="128" placeholder="At least 10 characters"></div>' +
     '<small>Applies to all selected links. Send the password separately. Revoke and recreate links to change recipients or passwords.</small></fieldset>' +
@@ -975,9 +995,9 @@ async function resolveDirectory(row, seed, route, guest) {
   return { ref: await decode(), until };
 }
 
-function linkPicker(g) {
+function linkPicker(g,team=false) {
   const options = Object.keys(shareLabels).filter(
-    (mode) => !linksOf(g).some((s) => s.mode === mode),
+    (mode) => team ? mode!=="paid" : !linksOf(g).some((s) => !s.team && s.mode === mode),
   );
   if (!options.length) return "";
   return (
@@ -1003,6 +1023,7 @@ function linkPicker(g) {
     '<p id="downloadHelp" hidden>The verified recipient of a download link gets the uploaded files for free, even if a separate paid link exists. Share it only with intended recipients.</p>' +
     '<fieldset disabled hidden id="paidFields" style="padding:0;border:0"><p>Confirm payment yourself before sending the unlock code.</p><div class="field"><label for="fee">Price in EC$</label><input id="fee" name="share_fee" type="number" required min="0.01" max="999999" step="0.01"></div><div class="field"><label for="payInfo">Payment instructions</label><textarea required maxlength="600" name="share_info" id="payInfo" placeholder="How to pay and receive the code"></textarea></div></fieldset>' +
     '<p id="accessHint" class="muted" role="status"></p>' +
+    '<details><summary>Slideshow soundtrack</summary><label>MP3 you own or have licensed, up to 12 MB<input type="file" name="galleryMusic" accept="audio/mpeg"></label><small>Include photos in this upload. Clients can enable music while viewing.</small></details>' +
     protectionFields(g) +
     "<small>Each link uses extra storage. Each can be revoked separately.</small></fieldset>"
   );
@@ -1010,6 +1031,7 @@ function linkPicker(g) {
 function bindPicker() {
   const box = $(".link-options");
   if (!box) return;
+  $("#expires").value=studioExpiry();
   const accessHint = () => {
     const selected = !!box.querySelector("input[name^=share_][type=checkbox]:checked");
     const settings = $("#recipientSettings"), emailOnly = $("#emailOnly").checked;
@@ -1087,7 +1109,7 @@ async function directoryData(g, s) {
   if (!s.seed) return { payload: data };
   if (s.until) data = await gate("seal", s.until, data);
   return {
-    payload: JSON.stringify({ recipient:s.recipient, locked:s.locked, until:s.until, data }),
+    payload: JSON.stringify({ recipient:s.recipient, reviewHash:s.reviewHash, count:s.count, locked:s.locked, until:s.until, data }),
   };
 }
 async function registerLink(g, s) {
@@ -1151,6 +1173,8 @@ async function publishWaiting(g, tick, selected = linksOf(g)) {
   return errors.join(" ");
 }
 async function revokeOne(g, s) {
+  // Deleting the link takes priority over optional review cleanup.
+  if(s.reviewHash)await service("clearReview",{id:s.route}).catch(()=>{});
   if (s.route)
     await api(linkRows + "/" + s.route, "DELETE").catch((e) => {
       if (e.code !== 404) throw e;
@@ -1212,7 +1236,8 @@ function emailText(g, s, message) {
       ". Payment is arranged with the studio. You will receive a separate unlock code after payment is confirmed.",
   };
   return [
-    "Hello " + g.client + ",",
+    s.team?"Hello photographer,":"Hello " + g.client + ",",
+    deliveryPrefs().intro||"",
     message.trim(),
     intro,
     g.title + " · " + shareLabels[s.mode],
@@ -1223,7 +1248,7 @@ function emailText(g, s, message) {
       : "",
     s.until ? "Expires " + new Date(s.until).toUTCString() : "",
     linkUrl(s),
-    "Thank you,\n" + state.studio.name,
+    studioSignature(),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -1527,6 +1552,7 @@ const displayChoices = {
   spacing: ["Spacing", "Standard", "Close", "Airy"],
   shape: ["Photo shape", "Auto", "Portrait", "Square", "Landscape"],
   font: ["Title style", "Classic", "Modern", "Typewriter"],
+  motion:["Slideshow transition","Fade","Cinema","Cut"],
   tempo: ["Slide duration", "5 seconds", "3 seconds", "8 seconds", "12 seconds"],
 };
 function galleryStyle(source) {
@@ -1617,7 +1643,7 @@ acts.galleryDisplay = (id) => {
   };
 };
 
-function sharePanel(id, warning = "") {
+function sharePanel(id, warning = "", team=false) {
   const g = galleryGet(id);
   if (!g || role !== "creator") return;
   if (!user) {
@@ -1629,14 +1655,14 @@ function sharePanel(id, warning = "") {
     return;
   }
   const list = linksOf(g),
-    picker = linkPicker(g);
+    picker = linkPicker(g,team);
   const cards = list
     .map((s, i) => {
       const ready = !expiredLink(s) && !s.cleanup && (!s.route || s.registered),
         active = ready && (!s.route || s.active);
       return (
         '<section class="link-card"><strong>' +
-        esc(shareLabels[s.mode] || "Shared files") +
+        (s.team?"Photographer · ":"")+esc(shareLabels[s.mode] || "Shared files") +
         "</strong><p>" +
         esc(
           s.cleanup
@@ -1720,11 +1746,11 @@ function sharePanel(id, warning = "") {
     })
     .join("");
   modal(
-    "Gallery links",
+    team?"Photographer access":"Gallery links",
     "<h3>" +
       esc(g.title) +
       '</h3><p class="muted">Revoke and recreate older links to require email verification. Each link shares one snapshot. Later uploads stay private. To replace a snapshot, revoke its link and create another.</p><div class="actions"><button id="addFiles" class="primary">Upload media</button><button id="customizeLink">Customize display</button><button id="backGallery">Back to gallery</button></div><p id="linkMsg" role="status"></p>' +
-      cards +
+      (team ? '<p>Invite one verified photographer to this snapshot. Choose view only for proof review or download for retouching. No access to bookings, invoices or the studio workspace.</p>' : '<button id="invitePhotographer">Invite photographer</button>'+cards) +
       (picker
         ? '<form id="extraLinks">' +
           picker +
@@ -1732,6 +1758,8 @@ function sharePanel(id, warning = "") {
         : ""),
   );
   bindPicker();
+  if(team)$("#f-galleryRecipient").value="";
+  else $("#invitePhotographer").onclick=()=>sharePanel(id,"",true);
   const msg = $("#linkMsg");
   msg.textContent = warning;
   $("#customizeLink").onclick = () => acts.galleryDisplay(id);
@@ -1791,7 +1819,12 @@ function sharePanel(id, warning = "") {
         const values = Object.fromEntries(new FormData(e.target));
         const chosen = await lockGallery(() => protectLinks(values));
         if (!chosen.length) throw Error("Choose at least one access option.");
+        if(team){
+          if(chosen.length!==1)throw Error("Choose a single permission per invitation.");
+          chosen[0].team=true;
+        }
         work(async (tick) => {
+          if(!g.media.length && values.galleryMusic?.size)throw Error("Add photos before attaching a soundtrack.");
           g.links = [...list, ...chosen];
           delete g.link;
           await linkSave();
@@ -1997,7 +2030,7 @@ async function recipientDirectory(route, guest) {
 }
 
 async function openShared(fragment) {
-  const match = /^#(?:share|gallery|recipient)=([a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(
+  const match = /^#(?:share|gallery|recipient)=([a-f0-9-]{36})\.([a-f0-9]{64})(?:\/[a-z0-9-]{1,48})?$/.exec(
     fragment,
   );
   const guest = document.createElement("main");
@@ -2163,6 +2196,12 @@ async function openShared(fragment) {
         '</div><p id="sfStatus" role="status"></p><div id="sfGrid"></div><div id="sfNone" hidden>No favourites yet. Select the heart on a photo or video.</div>' +
         '<dialog id="sfLight" aria-label="Gallery slideshow"><div class="sf-strip"><span id="slideName"></span><button id="slideHeart"></button><button id="slideFull">Full screen</button><button id="slideClose" aria-label="Close slideshow">✕</button></div><div id="slideArt"></div><div class="sf-strip"><button id="slidePrev" aria-label="Previous">←</button><button id="slidePlay">Play</button><button id="slideNext" aria-label="Next">→</button></div>' + (proof?"":'<div class="fileMenu" id="slideDownloads" hidden></div>')+'</dialog>';
       paintGallery(guest,style);
+      const brand=guest.querySelector(".sf-brand strong");
+      if(root.identity?.white)brand.textContent=root.studio;
+      if(safePicture(root.identity)){
+        const logo=new Image();logo.alt="";logo.className="studioStamp";logo.src=root.identity.image;brand.prepend(logo);
+      }
+      if(root.identity?.white)guest.querySelector(".sf-brand span:last-child")?.remove();
       $("#sfLayout").value = style.layout;
       $("#sfLayout").onchange = e => {
         guest.dataset.layout = galleryStyle({layout:e.target.value}).layout;
@@ -2181,6 +2220,11 @@ async function openShared(fragment) {
         slideUrl;
       let activeGroup="all",direct=false;
       const filtered=()=>order.filter(i=>(!only||picks.has(i))&&(activeGroup==="all"||groupFor(i)===Number(activeGroup)));
+      if(list[0].reviewProof&&fragment.startsWith("#recipient="))
+        clientFeedback(guest,match[1],list[0].reviewProof,list,picks,refresh);
+      const soundtrack=list[0].music?setupSound(light,()=>read(list[0].music,key)):null;
+      setupComparison(guest,list,preview);
+      if(fragment.startsWith("#recipient="))offerGalleryShortcut(guest,match[1],root.title);
       const menu=$("#slideDownloads");
       const updateMenu=proof?null:downloadMenu(menu,order,names,groupFor,selected,(ids,zip,suffix)=>{
         setRunning(false);saveItems(ids,zip,suffix);
@@ -2312,6 +2356,7 @@ async function openShared(fragment) {
           if(!proof)node.querySelector("input").checked=selected.has(i);
           paintHeart(node.querySelector(".sf-heart"), i);
         }
+        drawSections(guest,album,groupFor);
         arrangeRows(guest);
         paintHeart($("#slideHeart"), position);
       }
@@ -2420,6 +2465,7 @@ async function openShared(fragment) {
           if(e.target.checked)selected.add(i);else selected.delete(i);
           refresh();
         };
+        card.dataset.file=i;
         cards[i] = card;
         grid.append(card);
         artMap.set(card, i);
@@ -2429,6 +2475,8 @@ async function openShared(fragment) {
       pump();
       function setRunning(value) {
         running = value;
+        light.dataset.playing=String(value);
+        if(!value)soundtrack?.pause();
         clearTimeout(timer);
         $("#slidePlay").textContent = running ? "Pause" : "Play";
         if (value) timer = setTimeout(() => move(1), parseInt(style.tempo,10)*1000);
@@ -2460,6 +2508,7 @@ async function openShared(fragment) {
             }
           } else el.alt = m.name;
           box.replaceChildren(el);
+          if(el.tagName==="VIDEO"&&soundtrack&&!soundtrack.paused)el.muted=true;
         } catch (e) {
           if (seq === version) box.textContent = e.message;
         }
@@ -3011,7 +3060,7 @@ function availableRecords(c) {
   for (const g of state.galleries.filter(own)) {
     for (const s of linksOf(g)) {
       if (s.cleanup || expiredLink(s) || (s.route && !s.registered)) continue;
-      if(s.recipient && s.recipient !== c.email?.trim().toLowerCase()) continue;
+      if(s.team || (s.recipient && s.recipient !== c.email?.trim().toLowerCase())) continue;
       const label = shareLabels[s.mode];
       items.push({
         id: "g-" + (s.route || s.root),
@@ -3110,7 +3159,7 @@ function studioMail(client, title, body, c = clientFor(client)) {
       "Hello " + client + ",",
       message.trim(),
       body,
-      "Thank you,\n" + state.studio.name,
+      studioSignature(),
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -3475,7 +3524,7 @@ function renderPortal(host, data) {
           "</p></div>" +
           (g.expires && g.expires <= Date.now()
             ? "Expired"
-            : g.href.startsWith(home + "?v=") ||
+            : g.href.startsWith(home + "?v=") || g.href.startsWith("https://solvaframe.appwrite.network/?v=") || Object.keys(studioHosts).some(h=>g.href.startsWith("https://"+h+"/?v=")) ||
                 g.href.startsWith(
                   "https://solvaton473.github.io/SolvaFrame/?v=",
                 )

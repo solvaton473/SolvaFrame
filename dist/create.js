@@ -29,7 +29,7 @@ function createCollection(portfolio,fields=""){
         </div>
         <p id="sourceSummary"></p><p role="status" id="sourceWarning"></p>
         <div id="sourceTiles" class="pickedPhoto"></div>
-        <div class="actions"><button hidden type="button" id="clearSource">Clear files</button></div>
+        <div class="actions"><button type="button" id="checkSource">Check duplicates &amp; sharpness</button><button hidden type="button" id="clearSource">Clear files</button></div>
       </section>
       <section>
         <fieldset id="setupGallery">
@@ -190,6 +190,7 @@ function createCollection(portfolio,fields=""){
     warning.textContent=skipped?skipped+" unsupported or empty files skipped.":"";
     update();
   }
+  $("#checkSource").onclick=()=>checkPhotos(entries,$("#checkSource"),warning);
   $("#clearSource").onclick=()=>{observer.disconnect();entries.length=0;cover=undefined;tiles.replaceChildren();warning.textContent="";update()};
   $("#pickSource").onclick=()=>picker.click();$("#pickFolder").onclick=()=>folder.click();
   for(const input of [picker,folder])input.onchange=()=>{add(input.files);input.value=""};
@@ -216,6 +217,7 @@ function createCollection(portfolio,fields=""){
     try{
       await lockGallery(async()=>{
         status.textContent="Preparing your collection…";
+        if(d.galleryMusic?.size&&!batch.length)throw Error("Include photos before adding music.");
         const links=user&&!portfolio?await protectLinks(d):[];
         if(portfolio){
           const addDraft=(image,n)=>drafts.push({id:uid(),title:d.title.trim()+(photos.length>1?" · "+String(n+1).padStart(2,"0"):""),

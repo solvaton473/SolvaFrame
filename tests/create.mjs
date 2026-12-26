@@ -19,6 +19,7 @@ try{
  await p.fill("#newGroup","Ceremony");await p.click("#makeGroup");
  await p.setInputFiles("#f-image",photos);
  await p.waitForSelector("#sourceTiles article:nth-child(2) img");
+ await p.click("#checkSource");await p.waitForSelector(".qualityFlag:has-text('duplicate')");
  await p.locator(".chooseCover").last().click();
  await p.click("[data-look=Coast]");
  await p.selectOption("#f-quality","High");

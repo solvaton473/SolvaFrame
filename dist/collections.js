@@ -8,6 +8,7 @@ function albumInfo(g,s){
   const groupNumbers=new Map(groups.map((x,i)=>[x.id,i]));
   const assign=media.map(m=>groupNumbers.get(m?.groupId)??-1);
   const info={names:groups.map(x=>x.name),assign};
+  if(groups.some(x=>x.caption))info.sections=groups.map(x=>x.caption||"");
   const wanted=s.cover||g.coverId;
   const cover=media.findIndex(m=>m&&(!wanted||m.id===wanted)&&m.type.startsWith("image/"));
   if(cover>=0)info.cover=cover;
@@ -82,6 +83,7 @@ acts.organizeGallery=id=>{
     }
     count();
   }
+  let dragged;
   function renderGroups(){
     list.replaceChildren();
     const options=groups.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'<option value="">Ungrouped</option>';
@@ -105,7 +107,22 @@ acts.organizeGallery=id=>{
         groups.splice(n,1);assign.forEach((v,i)=>{if(v===group.id)assign[i]=""});
         if(filter===group.id)filter="all";renderGroups();
       };
-      list.append(row);
+      row.draggable=true;
+      const grip=document.createElement("span");grip.draggable=true;grip.className="dragGrip";grip.textContent="⠿ Drag";row.prepend(grip);
+      row.ondragstart=e=>{dragged=n;e.dataTransfer.setData("text/plain",String(n))};
+      row.ondragover=e=>e.preventDefault();
+      row.ondrop=e=>{
+        e.preventDefault();if(dragged===undefined)return;
+        groups.splice(n,0,groups.splice(dragged,1)[0]);dragged=undefined;
+        sort.value="Group order";renderGroups();
+      };
+      row.ondragend=()=>dragged=undefined;
+      const caption=document.createElement("input");
+      caption.placeholder="Optional section introduction";caption.maxLength=120;
+      caption.setAttribute("aria-label","Introduction for "+group.name);
+      caption.value=group.caption||"";
+      caption.oninput=()=>{group.caption=caption.value.trim();sort.value="Group order"};
+      row.append(caption);list.append(row);
     });
     paint();
   }

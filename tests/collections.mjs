@@ -27,8 +27,8 @@ try{
    await p.fill("#groupName",name);await p.click("#addGroup");
  }
  await p.locator("#groupList button:has-text('Remove')").last().click();
- await p.locator("#groupList input").last().fill("Reception");
- await p.locator("#groupList input").last().press("Tab");
+ await p.locator("#groupList input[aria-label^=Rename]").last().fill("Reception");
+ await p.locator("#groupList input[aria-label^=Rename]").last().press("Tab");
  await p.locator("[aria-label='Move group earlier']").last().click();
  const boxes=p.locator("#albumTiles input");
  await boxes.nth(0).check();await boxes.nth(2).check();

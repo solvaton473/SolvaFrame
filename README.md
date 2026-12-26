@@ -1,4 +1,4 @@
-# SolvaFrame v1.7.0
+# SolvaFrame v1.7.5
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -135,3 +135,19 @@ New view, download and paid links require a verified Appwrite session for the in
 Enter the invited email when creating links. Deliver passwords separately. Revoke and recreate a link to change the recipient, change a password or upgrade a legacy link. Existing links retain their original access rules, even after display changes. Revoking a link blocks new opens but cannot recall saved files.
 
 Deploy studio-service before the site. Keep gallery_links row security enabled and table permissions limited to verified creation. New directory rows grant direct access to the owner only. The galleryDirectory action checks the verified account against the stored invitation and returns only the encrypted directory and protection settings. Run tests/bookings.mjs, tests/gallery-login.mjs, tests/gallery-display.mjs and tests/create.mjs to check authorization, sign-in, legacy delivery and sharing defaults.
+
+## SolvaFrame 1.7.1–1.7.5
+
+- **Security centre** lists current sessions and allows remote sign-out. The studio checks for new sessions when it opens and every two minutes while visible. The last 20 session start times observed on this browser are stored locally. New private deliveries default to 30 days. Select another expiry under Studio branding or adjust a link before creation.
+- **Gallery Designer** supports draggable Mixed rows, tap controls, group sections and Fade, Cinema and Cut transitions. Add a group introduction in Cover & groups. For new deliveries, choose an MP3 you have rights to use (up to 12 MB) with the photo upload. It is included in the encrypted snapshot. Choose Music inside the viewer. If the page is reloaded before the link is built, reselect the soundtrack when recreating the delivery.
+- **Studio branding** configures the studio logo, email greeting, signature, white-label option and photo watermark position, size and opacity. Republish a portfolio to update it. Existing gallery files stay unchanged.
+- **Gallery responses** let verified recipients save favourites, comment on a photo, request changes and approve a selection. Look in Delivery centre for the latest 40 entries per new link. Existing snapshots need new links for feedback. Invite another photographer through Manage links with proof or download access to that snapshot only. The studio retains editing and billing control.
+- **Delivery centre** calculates session reminders, pending balances, new gallery invitations and three-day expiry notices. Review the address and text, then explicitly send or open an email draft. Mark handled to dismiss a draft. No provider, timer or background job sends mail.
+
+During creation, Check duplicates & sharpness compares normalized previews and flags low-detail images. Nothing is removed automatically. Transient transfer failures get at most two retries while the upload tab stays open. Expired galleries move into the Archive view without freeing storage. Restore brings back the card and leaves expired links closed. Save to phone prepares a home-screen shortcut on supported browsers. It includes the private link, requires internet and does not cache gallery files.
+
+### Hostname setup
+
+A saved hostname is a preference only. After the owner verifies DNS, configure the Appwrite Site hostname, certificate and project web platform. Add the confirmed hostname to studioHosts in dist/delivery.js with the verified studio account ID as owner and published portfolio slug as slug. Redeploy and check the HTTPS root, portfolio and authenticated gallery on that hostname. Remove the mapping before releasing the domain. Never redirect a private link to an unverified hostname.
+
+Run tests/reviews.mjs and tests/delivery-centre.mjs alongside the original regression suite. See SECURITY-REVIEW.md for coverage and limitations.

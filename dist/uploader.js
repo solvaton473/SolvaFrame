@@ -171,6 +171,12 @@ function batchDialog(g,initial) {
           },()=>stop);
         }catch(err){
           if(stop&&!err.cleanup)break;
+          if(user&&!err.cleanup&&(err.code>=500||err.name==="TypeError"||err.name==="TimeoutError")&&(item.retries||0)<2){
+            item.retries=(item.retries||0)+1;
+            msg.textContent="Connection interrupted. Retrying "+source.name+"…";
+            await new Promise(resolve=>setTimeout(resolve,1500*item.retries));
+            continue;
+          }
           item.error=err.message||"Upload failed";failed.push(item);cursor++;
           if(err.cleanup||[401,403,429,507].includes(err.code)||!navigator.onLine||failed.length>=10)break;
           continue;

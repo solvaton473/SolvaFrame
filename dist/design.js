@@ -16,12 +16,13 @@ function arrangeRows(host){
   const {firstrow,secondrow,thirdrow}=host.dataset;
   const pattern=[firstrow,secondrow,thirdrow].filter(x=>rowStyles.includes(x));
   if(!pattern.length)return;
-  const cards=host.querySelectorAll(":is(.folioWork,#sfGrid,.sampleGrid) > :not([hidden])");
+  const cards=host.querySelectorAll(":is(.folioWork,#sfGrid,.sampleGrid) > :not([hidden]):not(.chapter)");
   let i=0,row=0;
   while(i<cards.length){
     const style=pattern[row++%pattern.length];
     const width=style==="Square trio"?3:style.endsWith("pair")?2:1;
-    const count=Math.min(width,cards.length-i);
+    let count=1;
+    while(count<width && i+count<cards.length && !cards[i+count].previousElementSibling?.classList.contains("chapter"))count++;
     for(let col=0;col<count;col++){
       const card=cards[i++];
       if(card.dataset.row!==style)card.dataset.row=style;
@@ -36,6 +37,7 @@ function presetButtons(){
     '<button type="button" data-look="'+name+'"><i></i>'+name+'</button>').join("")+'</div>';
 }
 function wirePresets(editor,preview){
+  bindRows(editor,preview);
   for(const btn of editor.querySelectorAll("[data-look]")) btn.onclick=()=>{
     for(const [key,value] of Object.entries({firstrow:"Panorama",secondrow:"Portrait pair",thirdrow:"Square trio",frame:"None",corners:"Default",...looks[btn.dataset.look]})) editor.elements[key].value=value;
     preview();
@@ -47,6 +49,7 @@ const folioChoices = {
   categories:["Category filters","Show","Hide"],
 };
 delete folioChoices.tempo;
+delete folioChoices.motion;
 const folioStyle = source => Object.fromEntries(Object.entries(folioChoices).map(([key,[,first,...more]])=>
   [key,more.includes(source?.[key])?source[key]:first]));
 const safePicture = item => /^data:image\/(jpeg|png|webp);base64,/i.test(item?.image||"") ? item.image : "";
@@ -54,6 +57,7 @@ function designedSite(data) {
   const design=folioStyle(data.design);
   const tags=Object.entries(design).map(([k,v])=>' data-'+k+'="'+esc(v)+'"').join("");
   const logo=data.items.find(i=>i.logo && safePicture(i));
+  const stamp=safePicture(logo)||safePicture(data.identity);
   const work=data.items.filter(i=>i!==logo);
   const image=safePicture(data.cover)||safePicture(work.find(i=>i.featured)) || safePicture(work.find(safePicture));
   const categories=[...new Set(work.map(i=>i.kind).filter(Boolean))];
@@ -63,7 +67,7 @@ function designedSite(data) {
     '<nav class="folioFilters" aria-label="Filter work">'+["All",...categories].map(k=>
     '<button type="button" data-category="'+esc(k)+'" aria-pressed="'+(k==="All")+'">'+esc(k)+'</button>').join("")+'</nav>':"";
   return '<section class="folio"'+tags+'><header class="folioBar"><strong>'+
-    (logo?'<img src="'+esc(logo.image)+'" alt="">':"")+esc(data.name)+'</strong><div>'+email+
+    (stamp?'<img src="'+esc(stamp)+'" alt="">':"")+esc(data.name)+'</strong><div>'+email+
     (canBook?'<button type="button" data-jump>Book a session ↘</button>':"")+'</div></header>'+
     '<div class="folioHero'+(image?'':' noImage')+'">'+
     (image && design.banner!=="Title only"?'<img src="'+esc(image)+'" alt="">':"")+
@@ -77,7 +81,7 @@ function designedSite(data) {
         '<div class="folioCopy"><h2>'+esc(item.title)+'</h2><p>'+esc(item.description)+'</p></div></article>';
     }).join("")+'</div>'+
     (canBook?'<section class="intake card" id="intake"></section>':"")+
-    '<footer>Portfolio by SolvaFrame</footer></section>';
+    '<footer>'+(data.identity?.white?esc(data.name):'Portfolio by SolvaFrame')+'</footer></section>';
 }
 document.addEventListener("click",e=>{
   const host=e.target.closest(".folio");

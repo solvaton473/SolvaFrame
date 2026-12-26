@@ -549,6 +549,7 @@ function render() {
   $("#crumb").textContent = nav.find((n) => n[0] === page)?.[1] || "Overview";
   $("#role").value = role;
   $("#content").innerHTML = views[page]();
+  if(page==="security")devicePanel();
   if(page==="website")arrangeRows($("#content .folio"));
   if(page==="galleries"||page==="portfolio")bindGalleryTiles();
   if(typeof previewCards==="function")previewCards();
@@ -2056,13 +2057,20 @@ function proofImage(blob, label) {
         ctx.drawImage(img, 0, 0, c.width, c.height);
         ctx.save();
         ctx.translate(c.width / 2, c.height / 2);
-        ctx.rotate(-Math.PI / 7);
-        ctx.font = `bold ${Math.max(13, Math.min(c.width, c.height) * 0.065)}px sans-serif`;
+        const prefs=deliveryPrefs(),place=prefs.place||"Tiled";
+        if(place==="Tiled")ctx.rotate(-Math.PI / 7);
+        ctx.globalAlpha=(prefs.opacity||80)/100;
+        ctx.font = `bold ${Math.max(13, Math.min(c.width, c.height) * ({Small:.04,Large:.09}[prefs.scale]||.065))}px sans-serif`;
         ctx.textAlign = "center";
         ctx.strokeStyle = "rgba(0,0,0,.6)";
         ctx.lineWidth = 3;
-        ctx.fillStyle = "rgba(255,255,255,.8)";
-        for (
+        ctx.fillStyle = "white";
+        if(place!=="Tiled"){
+          const corner=place.startsWith("Lower");
+          ctx.textAlign=corner?(place==="Lower left"?"left":"right"):"center";
+          const x=corner?c.width*(place==="Lower left"?-.45:.45):0,y=corner?c.height*.42:0;
+          ctx.strokeText(label,x,y,c.width*.89);ctx.fillText(label,x,y,c.width*.89);
+        }else for (
           let y = -c.height / 2;
           y < c.height / 2;
           y += Math.max(45, c.height / 4)
@@ -2163,10 +2171,10 @@ function bindGalleryTiles(){
   }
 }
 views.galleries = () => {
-  const galleries=state.galleries.filter(g=>galleryAccess(g)&&matches(g));
+  const galleries=state.galleries.filter(g=>galleryAccess(g)&&matches(g)&&(role!=="creator"||!archiveEligible(g)));
   return heading(role==="creator"?"Client galleries":"My galleries",
     !user?"Demo media stays on this device. Use sample files only.":"",
-    role==="creator"?button("＋ Create gallery","newGallery","","primary"):"")+
+    role==="creator"?button("＋ Create gallery","newGallery","","primary")+(state.galleries.some(archiveEligible)?button("Archive","showArchive"):""):"")+
     filters()+'<div class="galleryShelf">'+(galleries.map(g=>collectionTile(g)).join("")||empty("No galleries available"))+'</div>';
 };
 function galleryView(id) {
@@ -2176,7 +2184,7 @@ function galleryView(id) {
   let items = galleryMedia(g);
   modal(
     g.title,
-    `<div class="section-head"><div>${pill(g.status)} ${pill(g.approval || "Pending")}<p class="muted">${esc(g.client)} · ${items.length} files · ${items.filter((m) => m.favorite).length} favourites</p></div></div><p>${esc(g.notes || "No delivery notes yet.")}</p>${g.feedback ? `<div class="notice">Client feedback: ${esc(g.feedback)}</div>` : ""}<div class="actions">${role === "creator" ? button("Upload media", "uploadMedia", id, "primary") + button("Cover & groups","organizeGallery",id) + button("Customize display", "galleryDisplay", id) + button(hasLinks(g) ? "Manage links" : "Share link", "linkPanel", id) + (user ? "" : button(g.shared ? "Unshare" : "Share for review", "shareGallery", id)) + button("Release files", "releaseGallery", id) + button("Delete gallery", "deleteGallery", id, "danger") : button("Approve gallery", "approveGallery", id, "primary") + button("Request changes", "requestChanges", id)}</div><div class="spacer"></div>${items.length ? `<div class="grid two">${items.map((m) => `<div class="card"><div class="media-proof" id="media-${esc(m.id)}">Loading preview…</div><p><strong>${esc(m.name)}</strong><br><small>${esc(m.type)} · ${esc(m.quality||"Original")} · ${(m.size / 1048576).toFixed(2)} MB</small></p><div class="actions">${role === "client" ? button(m.favorite ? "♥ Selected" : "♡ Select favourite", "favoriteMedia", id + "|" + m.id, "small") : ""}${role === "creator" ? button("Remove", "removeMedia", id + "|" + m.id, "small danger") : ""}</div></div>`).join("")}</div>` : empty("No actual media attached. Upload a JPG, PNG, WebP, MP4 or WebM to test.")}`,
+    `<div class="section-head"><div>${pill(g.status)} ${pill(g.approval || "Pending")}<p class="muted">${esc(g.client)} · ${items.length} files · ${items.filter((m) => m.favorite).length} favourites</p></div></div><p>${esc(g.notes || "No delivery notes yet.")}</p>${g.feedback ? `<div class="notice">Client feedback: ${esc(g.feedback)}</div>` : ""}<div class="actions">${role === "creator" ? button("Upload media", "uploadMedia", id, "primary") + button("Cover & groups","organizeGallery",id) + button("Customize display", "galleryDisplay", id) + button(hasLinks(g) ? "Manage links" : "Share link", "linkPanel", id) + (user ? "" : button(g.shared ? "Unshare" : "Share for review", "shareGallery", id)) + button("Release files", "releaseGallery", id) + button("Archive gallery","archiveGallery",id) + button("Delete gallery", "deleteGallery", id, "danger") : button("Approve gallery", "approveGallery", id, "primary") + button("Request changes", "requestChanges", id)}</div><div class="spacer"></div>${items.length ? `<div class="grid two">${items.map((m) => `<div class="card"><div class="media-proof" id="media-${esc(m.id)}">Loading preview…</div><p><strong>${esc(m.name)}</strong><br><small>${esc(m.type)} · ${esc(m.quality||"Original")} · ${(m.size / 1048576).toFixed(2)} MB</small></p><div class="actions">${role === "client" ? button(m.favorite ? "♥ Selected" : "♡ Select favourite", "favoriteMedia", id + "|" + m.id, "small") : ""}${role === "creator" ? button("Remove", "removeMedia", id + "|" + m.id, "small danger") : ""}</div></div>`).join("")}</div>` : empty("No actual media attached. Upload a JPG, PNG, WebP, MP4 or WebM to test.")}`,
   );
   const jobs=[];
   for(const m of items){

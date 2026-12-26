@@ -65,16 +65,51 @@ export default async function ({ req, res }) {
     check(typeof a === "string");
     // Only the owner can read the underlying row directly. A recipient gets
     // the encrypted directory, never the workspace, email or other links.
-    if (a === "galleryDirectory") {
+    if (["galleryDirectory","studioReview","clientReview","saveReview","clearReview"].includes(a)) {
       check(typeof b.id === "string" && /^[a-f0-9-]{36}$/.test(b.id));
       const row = await call("/tablesdb/solvaframe/tables/gallery_links/rows/" + b.id);
       check(row && !row.$permissions.includes('read("any")'));
       const link = JSON.parse(row.payload);
+      const owner = row.$permissions.find(p=>/^update\("user:[\w.-]+"\)$/.test(p));
+      const studio = owner === 'update("user:'+uid+'")';
+      const token = key("f", JSON.stringify([b.id,owner,link.reviewHash]));
+      const logId = key("l", JSON.stringify([b.id,owner,link.reviewHash]));
+      if (a==="studioReview" || a==="clearReview") {
+        check(studio);
+        const [thread,log]=await Promise.all([get(token),get(logId)]);
+        if(a==="studioReview")return send({thread,log});
+        if(thread)await call(root+"/"+token,"DELETE");
+        if(log)await call(root+"/"+logId,"DELETE");
+        return send({cleared:true});
+      }
       check(link.recipient === email && typeof link.data === "string");
       if (link.until && link.until <= Date.now())
         return send({error:"This link has expired."},410);
-      const {locked,until,data} = link;
-      return send({payload:JSON.stringify({locked,until,data})});
+      if (a==="galleryDirectory") {
+        if(owner && link.reviewHash){
+          // Log directory access separately from approved selections and comments.
+          const log=await get(logId);
+          await write(logId,{times:[now,...(log?.times||[])].slice(0,30)},!!log);
+        }
+        const {locked,until,data} = link;
+        return send({payload:JSON.stringify({locked,until,data})});
+      }
+      // Access to the unlocked file index is required even for paid galleries.
+      check(owner && typeof b.proof==="string" && b.proof.length===64 && digest(b.proof)===link.reviewHash);
+      const thread=await get(token);
+      if(a==="clientReview")return send({thread});
+      check(Array.isArray(b.picks) && b.picks.length<=10000 && b.picks.every(i=>Number.isInteger(i)&&i>=0&&i<link.count));
+      check(["Save favourites","Approve selection","Request revisions","Comment"].includes(b.decision));
+      check(typeof b.note==="string" && b.note.length<=1200);
+      check(b.photo===null || (Number.isInteger(b.photo)&&b.photo>=0&&b.photo<link.count));
+      check(b.decision!=="Approve selection" || b.picks.length);
+      check(!["Comment","Request revisions"].includes(b.decision) || b.note.trim());
+      const entry={at:now,text:b.note.trim(),photo:b.photo,action:b.decision};
+      const next={picks:[...new Set(b.picks)],history:[entry,...(thread?.history||[])].slice(0,40),
+        decision:b.decision==="Comment" ? thread?.decision || "In review" : b.decision,
+        approved:b.decision==="Approve selection" ? b.picks : thread?.approved || []};
+      await write(token,next,!!thread);
+      return send({thread:next});
     }
     const requests = "/tablesdb/solvaframe/tables/booking_requests/rows";
     const pageOwner = async (slug) => {

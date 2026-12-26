@@ -82,8 +82,9 @@ function openCollectionPreview(id,portfolio,menu){
     const button=card.querySelector("button");
     if(!video)jobs.push([button.firstChild,{m,proof}]);
     button.onclick=e=>{if(!e.target.closest(".retryPhoto"))openMediaPreview(items,visible,i,proof)};
-    cards[i]=card;grid.append(card);
+    card.dataset.file=i;cards[i]=card;grid.append(card);
   }
+  drawSections(guest,album,group);
   arrangeRows(guest);
   observer=autoPhotos(guest,jobs);
   const filter=guest.querySelector("select");
@@ -92,7 +93,8 @@ function openCollectionPreview(id,portfolio,menu){
     const included=new Set(visible);
     guest.querySelector("#sfPlay")?.toggleAttribute("disabled",!visible.length);
     order.forEach(i=>cards[i].hidden=!included.has(i));
-    arrangeRows(guest);
+    drawSections(guest,album,group);
+  arrangeRows(guest);
   };
   if(items.length)guest.querySelector("#sfPlay").onclick=()=>openMediaPreview(items,visible,visible[0],proof);
 }

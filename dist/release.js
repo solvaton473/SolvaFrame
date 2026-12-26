@@ -589,6 +589,7 @@ function emptyStudio(d) {
     !w.studio.booking &&
     !w.studio.site &&
     !w.studio.watermark &&
+    !w.studio.deliveryPrefs &&
     !w.studio.publishedURL &&
     !Object.keys(w.history || {}).length &&
     [
@@ -801,8 +802,9 @@ acts.originals = async () => {
   }
 };
 const showcasePath = "/tablesdb/solvaframe/tables/showcases/rows";
-const siteURL = (id) => home + "?portfolio=" + encodeURIComponent(id);
+const siteURL = (id) => brandedOrigin() + "?portfolio=" + encodeURIComponent(id);
 const websiteData = (design=state.studio.site?.design) => ({
+  identity:publicIdentity(),
   design: design ? folioStyle(design) : undefined,
   cover: design && state.studio.site?.coverImage ? {image:state.studio.site.coverImage} : undefined,
   name: state.studio.name,
@@ -821,7 +823,7 @@ const websiteData = (design=state.studio.site?.design) => ({
     })),
 });
 function showcase(data) {
-  if (data.design) return designedSite(data);
+  if (data.design || data.identity) return designedSite(data);
   const color = ["Amber", "Ivory", "Sage"].includes(data.theme)
     ? data.theme
     : "Amber";
@@ -1090,7 +1092,7 @@ if (requestsOnly) {
   $(".shell").replaceWith(main);
   document.body.classList.remove("opening");
   visitorPanel(main, {}, "");
-} else if (params.has("portfolio")) publicSite(params.get("portfolio"));
+} else if (portfolioSlug) publicSite(portfolioSlug);
 else if (location.hash.startsWith("#portal="))
   openPortal(location.hash.slice(8));
 else if (/^#(gallery|share|recipient)=/.test(location.hash)) openShared(location.hash);

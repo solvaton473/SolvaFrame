@@ -30,7 +30,7 @@ try {
   await p.reload();
   await p.waitForSelector("body:not(.opening)");
   const saved=await p.evaluate(()=>galleryGet("trial").display);
-  assert.deepEqual(saved,{...picks,firstrow:"Panorama",secondrow:"Portrait pair",thirdrow:"Square trio",corners:"Default",frame:"None",align:"Left",spacing:"Standard",shape:"Auto",welcome:"Welcome <b>friends</b>"});
+  assert.deepEqual(saved,{...picks,motion:"Fade",firstrow:"Panorama",secondrow:"Portrait pair",thirdrow:"Square trio",corners:"Default",frame:"None",align:"Left",spacing:"Standard",shape:"Auto",welcome:"Welcome <b>friends</b>"});
   // Simulate an active link, changing only the encrypted directory.
   await p.evaluate(async()=>{
     const g=galleryGet("trial"),seed=randomHex(32);
@@ -115,6 +115,9 @@ try {
     await c.waitForSelector("#sfGrid img");
     assert.equal(await c.inputValue("#sfLayout"),mode==="legacy"?"Grid":"Mixed");
     assert.equal(await c.locator(".getFiles:visible,.sf-get,#sfZip").count(),0);
+    await c.click("button:has-text('Compare photos')");
+    await c.waitForFunction(()=>document.querySelectorAll(".photoCompare img[src]").length===2);
+    await c.click(".photoCompare button");
     if(mode!=="legacy"){
       await c.selectOption("#sfGroup","1");
       assert.equal(await c.locator("#sfGrid article:visible").first().getAttribute("data-row"),"Panorama");
