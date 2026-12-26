@@ -259,6 +259,15 @@ try {
   assert.equal(await pub.locator("#enquire").count(), 0);
   const guest = await open("third", "/?portfolio=test-site#pass=" + token);
   await guest.waitForSelector("#enquire");
+  await p.evaluate(async () => {
+    delete db.workspaces.studio.pilot;
+    Object.assign(state.studio.booking, {inviteOnly:false, quoteRequired:true, version:crypto.randomUUID()});
+    await save();
+    go("website");
+    await acts.publishSite();
+  });
+  await guest.goto(url + "/?portfolio=test-site");
+  await guest.waitForSelector("#enquire");
   await guest.fill(
     "#f-date",
     new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
@@ -268,8 +277,8 @@ try {
   await guest.click("#enquire button");
   await guest.waitForSelector("#sent .enquiry");
   await p.evaluate(() => go("website"));
-  await p.waitForSelector("#pilotLinks .pill");
-  assert.equal(await p.locator("#pilotLinks button").count(), 4);
+  assert.equal(await p.locator("#pilotLinks").count(), 0);
+  assert.equal((await p.evaluate(()=>service("bookingInbox"))).list[0].quoteRequired,true);
   await p.evaluate(()=>go("requests"));
   await p.getByText("Add to calendar as pending",{exact:true}).click();
   await p.waitForSelector('#incoming .enquiry:has-text("Reviewing")');
@@ -320,7 +329,7 @@ try {
   assert.ok((await guest.textContent("#sent")).includes("Balance EC$175.25"));
   assert.equal(await p.evaluate(()=>state.documents.filter(d=>d.bookingId && d.type==="Invoice").length),1);
   console.log("Client confirmation and invoice passed");
-  console.log("Invitation privacy, redemption and owner view passed");
+  console.log("Public booking, quotation and payment flow passed");
 
   await p.evaluate(async () => {
     go("storage");

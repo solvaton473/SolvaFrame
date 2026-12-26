@@ -93,6 +93,10 @@ function requestSetup() {
       ? "Accept requests on your portfolio"
       : "Booking requests are off") +
     "</h2><p>Set your services and terms here. Publish the portfolio to make the form available. Saving a change pauses intake until you publish again.</p>" +
+    (x.open && x.quoteRequired && !x.inviteOnly && state.studio.publishedURL
+      ? '<p>Public requests are open. Client approval and the agreed deposit are required before confirmation.</p><a class="contact" href="' +
+        esc(siteURL(state.studio.publishedURL)) + '">Open public booking page ↗</a>'
+      : "") +
     (x.open ? packageList(x) : "") +
     '<div class="actions">' +
     button("Booking settings", "manageIntake", "", "primary") +
@@ -172,6 +176,7 @@ acts.manageIntake = () => {
         );
       state.studio.booking = {
         inviteOnly: !!db.workspaces[activeStudio].pilot,
+        quoteRequired: x.quoteRequired === true,
         open: true,
         version: crypto.randomUUID(),
         terms: v.terms.trim(),
@@ -225,6 +230,10 @@ async function visitorPanel(host, site, slug) {
   const offer = site.booking;
   const slot = "sf-pass-" + slug;
   const provided = /^#pass=([a-f0-9]{32})$/.exec(location.hash);
+  if (provided && !offer?.inviteOnly) {
+    sessionStorage.removeItem(slot);
+    window.history.replaceState(null, "", entry);
+  }
   if (offer?.inviteOnly && provided) {
     sessionStorage.setItem(slot, provided[1]);
     window.history.replaceState(null, "", entry);
@@ -478,6 +487,7 @@ async function loadInbox(offset = 0) {
               status: "Pending",
               source: "portfolio",
               invitation: record.invitation,
+              quoteRequired: record.quoteRequired === true,
             });
             await save();
             if (dirty)
@@ -513,7 +523,7 @@ async function loadInbox(offset = 0) {
             true,
           );
         }
-        if (booking.invitation && booking.status === "Pending" && record.status === "Reviewing") {
+        if ((booking.invitation || booking.quoteRequired) && booking.status === "Pending" && record.status === "Reviewing") {
           const invoice = bookingInvoice(booking);
           const current = quoteMatches(record, booking);
           if (!invoice) add(record.quote ? "Revise quotation" : "Prepare quotation", () => {

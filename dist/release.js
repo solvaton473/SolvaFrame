@@ -823,7 +823,7 @@ function showcase(data) {
     '<div class="showcase ' +
     color +
     '">' +
-    (data.booking?.inviteOnly &&
+    (data.items?.[0]?.title === "Studio identity" &&
     /^data:image\/webp;base64,/.test(data.items?.[0]?.image)
       ? '<img class="pilotMark" src="' + esc(data.items[0].image) + '" alt="">'
       : "") +
@@ -847,7 +847,6 @@ function showcase(data) {
       .filter(
         (item, i) =>
           !(
-            data.booking?.inviteOnly &&
             i === 0 &&
             item.title === "Studio identity"
           ),

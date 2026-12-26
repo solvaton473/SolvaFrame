@@ -180,6 +180,7 @@ export default async function ({ req, res }) {
         );
       const payload = {
         ...(restricted ? { invitation: inviteIndex + 1 } : {}),
+        ...(config.booking.quoteRequired === true ? { quoteRequired: true } : {}),
         studioName: site.name,
         slug: b.slug,
         name: b.name.trim(),
@@ -267,7 +268,11 @@ export default async function ({ req, res }) {
             booking.status ===
               (b.status === "Reviewing" ? "Pending" : b.status),
         );
-        if (record.invitation && (booking.quoteId || record.quote)) {
+        if (record.quoteRequired && b.status !== "Reviewing") {
+          check(record.quote && booking.quoteId,
+            "Share a quotation and obtain client approval before confirming.");
+        }
+        if ((record.invitation || record.quoteRequired) && (booking.quoteId || record.quote)) {
           const terms = booking.depositAgreement?.trim();
           const total = Math.round(booking.amount * 100);
           const deposit = Math.round(booking.depositDue * 100);
@@ -288,13 +293,13 @@ export default async function ({ req, res }) {
           const paid = invoice ? (invoice.payments || []).reduce((sum,p) =>
             sum + Math.round(p.amount * 100), 0) : 0;
           check(Number.isSafeInteger(paid) && paid >= 0 && paid <= total);
-          if (b.status !== "Reviewing") check(acceptedAt && paid >= deposit,
+          if (b.status !== "Reviewing") check(acceptedAt && paid >= deposit && (!record.quoteRequired || invoice),
             "Client acceptance and the agreed deposit are required.");
           for (const k of ["date","start","end","service","amount"]) record[k] = booking[k];
           record.quote = { offerId: booking.quoteId, version, terms, deposit, paid, acceptedAt, invoiced: !!invoice };
         }
         if (b.status !== "Reviewing") {
-          if (record.invitation)
+          if (record.invitation || record.quoteRequired)
             check(
               booking.amount > 0 &&
                 !!booking.agreedAt &&

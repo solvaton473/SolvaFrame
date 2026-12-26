@@ -1,4 +1,4 @@
-# SolvaFrame v1.1.2
+# SolvaFrame v1.1.3
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -33,6 +33,10 @@ The booking_requests table is server-only. It has required varchar columns studi
 Deploy the dist directory as a static Appwrite Site. The studio-service function uses Node 22, verified Appwrite sessions, a private SF_ADMIN_EMAIL environment setting, users-only execution and rows.read and rows.write. Keep the studio_service table private with no client access. The showcases table permits verified creation with row security and individual published snapshots grant public reads. Both use a required mediumtext payload. Keep the original workspaces, gallery_links, client_portals, media bucket and expiry function intact.
 
 Serve dist on localhost port 8183. Run tests/integration.mjs with playwright-core available and CHROMIUM set to the browser executable. The test uses synthetic accounts, the deployed function source and simulated Appwrite storage. Test authentication providers and the administrator session separately in the target environment. Keep independent backups and periodically rehearse recovery. Do not log access codes or gallery URLs.
+
+## Public booking requests
+
+SpiceFrame Studios accepts requests from verified clients through its published portfolio. There is no client cap. Duplicate requests from one account to the same studio for the same date are blocked. For requests marked quoteRequired, the client must accept the current quotation in My requests. Issue a linked invoice, record any agreed deposit received outside the app, and confirm in Booking inbox. Offline approval alone cannot confirm these requests.
 
 ## Invitation-only pilots
 

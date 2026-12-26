@@ -125,3 +125,23 @@ assert.equal(
   403,
 );
 console.log("Five single-use invitations passed");
+
+delete pending.workspaces.studio.pilot;
+Object.assign(config, {inviteOnly:false, quoteRequired:true, version:"public"});
+let publicId;
+for(let i=0;i<8;i++){
+  const user = "client"+i;
+  profiles[user] = user;
+  const r = await run(user,"bookSession",{...request, version:"public",quoteRequired:false});
+  assert.equal(r.code,200);
+  assert.equal(JSON.parse(rows.get(r.id).payload).quoteRequired,true);
+  publicId = r.id;
+}
+pending.bookings.push({id:publicId,status:"Pending",amount:150,service:"Session",agreedAt:"today",depositAgreement:"manual"});
+const decide = status => run("owner","bookingDecision",{id:publicId,status});
+assert.equal((await decide("Reviewing")).code,200);
+for(const status of ["Confirmed","Completed"]){
+  pending.bookings.at(-1).status=status;
+  assert.equal((await decide(status)).code,403);
+}
+console.log("Eight public clients and required approval passed");

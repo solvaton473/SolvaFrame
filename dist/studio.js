@@ -1633,7 +1633,7 @@ bookingForm = function (id, creatorId, selectedDate) {
             "Cancelled",
           ])
         : "") +
-      (b?.invitation
+      ((b?.invitation || b?.quoteRequired)
         ? field(
             "depositAgreement",
             "Agreed deposit terms (required before confirmation)",
@@ -1701,8 +1701,10 @@ bookingForm = function (id, creatorId, selectedDate) {
         throw Error("Create a separate booking for a different client.");
       if (b?.source === "portfolio" && x.status === "Confirmed" && !x.amount)
         throw Error("Set the agreed session price before confirming.");
-      if (b?.invitation) {
+      if ((b?.invitation || b?.quoteRequired)) {
         x.depositAgreement = d.depositAgreement.trim();
+        if (b.quoteRequired && !b.quoteId && ["Confirmed","Completed"].includes(status))
+          throw Error("Prepare a quotation in Booking inbox and get client approval first.");
         if (b.quoteId) {
           if (["date","start","end","service","amount","depositAgreement"].some(k => b[k] !== x[k]))
             throw Error("Revise pricing and terms in Booking inbox. Use a new request for a different session.");
