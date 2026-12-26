@@ -1,16 +1,43 @@
 // Shared visual settings. Gallery links never carry portfolio files or vice versa.
 const looks = {
+  Editorial:{palette:"Sand",font:"Classic",banner:"Split",layout:"Mixed",spacing:"Airy",align:"Left",shape:"Auto",crop:"Fill",frame:"Fine line",corners:"Sharp"},
+  Lagoon:{palette:"Ocean",font:"Modern",banner:"Full",layout:"Mixed",spacing:"Close",align:"Centre",shape:"Auto",crop:"Fill",firstrow:"Square trio",secondrow:"Panorama",thirdrow:"Landscape pair",corners:"Soft"},
+  Bloom:{palette:"Rose",font:"Classic",banner:"Compact",layout:"Mixed",spacing:"Standard",align:"Centre",shape:"Auto",crop:"Fill",firstrow:"Portrait pair",secondrow:"Single photo",thirdrow:"Skip",corners:"Rounded",frame:"White mat"},
   Coast: {palette:"Ivory",font:"Classic",banner:"Split",layout:"Grid",spacing:"Airy",align:"Left",shape:"Portrait",crop:"Fill"},
   Noir: {palette:"Midnight",font:"Modern",banner:"Full",layout:"Mosaic",spacing:"Close",align:"Centre",shape:"Square",crop:"Fill"},
   Grove: {palette:"Evergreen",font:"Classic",banner:"Compact",layout:"Journal",spacing:"Standard",align:"Centre",shape:"Landscape",crop:"Full image"},
 };
+function sampleFrames(){
+  return '<div class="sampleFrame"></div>'.repeat(9);
+}
+// Compute the pattern in visible order so filters never leave holes.
+function arrangeRows(host){
+  if(!host||host.dataset.layout!=="Mixed")return;
+  const {firstrow,secondrow,thirdrow}=host.dataset;
+  const pattern=[firstrow,secondrow,thirdrow].filter(x=>rowStyles.includes(x));
+  if(!pattern.length)return;
+  const cards=host.querySelectorAll(":is(.folioWork,#sfGrid,.sampleGrid) > :not([hidden])");
+  let i=0,row=0;
+  while(i<cards.length){
+    const style=pattern[row++%pattern.length];
+    const width=style==="Square trio"?3:style.endsWith("pair")?2:1;
+    const count=Math.min(width,cards.length-i);
+    for(let col=0;col<count;col++){
+      const card=cards[i++];
+      if(card.dataset.row!==style)card.dataset.row=style;
+      const span=String(6/count);
+      if(card.dataset.span!==span)card.dataset.span=span;
+      card.toggleAttribute("data-last-trio",col===2);
+    }
+  }
+}
 function presetButtons(){
   return '<div class="looks" aria-label="Design presets">'+Object.keys(looks).map(name=>
     '<button type="button" data-look="'+name+'"><i></i>'+name+'</button>').join("")+'</div>';
 }
 function wirePresets(editor,preview){
   for(const btn of editor.querySelectorAll("[data-look]")) btn.onclick=()=>{
-    for(const [key,value] of Object.entries(looks[btn.dataset.look])) editor.elements[key].value=value;
+    for(const [key,value] of Object.entries({firstrow:"Panorama",secondrow:"Portrait pair",thirdrow:"Square trio",frame:"None",corners:"Default",...looks[btn.dataset.look]})) editor.elements[key].value=value;
     preview();
   };
 }
@@ -60,6 +87,7 @@ document.addEventListener("click",e=>{
     for(const btn of host.querySelectorAll("[data-category]"))btn.setAttribute("aria-pressed",String(btn===filter));
     for(const item of host.querySelectorAll("[data-kind]"))item.hidden=filter.dataset.category!=="All" && item.dataset.kind!==filter.dataset.category;
   }
+  if(filter)arrangeRows(host);
   if(e.target.closest("[data-jump]"))host.querySelector("#intake")?.scrollIntoView({block:"start"});
   const trigger=e.target.closest(".folioPhoto");
   if(!trigger)return;
@@ -111,6 +139,7 @@ acts.designSite=()=>{
     reset.hidden=!cover;
     note.textContent=cover?"This image appears only as the cover when you publish.":"Upload a separate cover or choose a published image below.";
     preview.innerHTML=designedSite({...data,booking:undefined});
+    arrangeRows(preview.querySelector(".folio"));
   };
   wirePresets(editor,paint);editor.oninput=paint;paint();
   file.onchange=async()=>{

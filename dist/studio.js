@@ -549,6 +549,7 @@ function render() {
   $("#crumb").textContent = nav.find((n) => n[0] === page)?.[1] || "Overview";
   $("#role").value = role;
   $("#content").innerHTML = views[page]();
+  if(page==="website")arrangeRows($("#content .folio"));
   if(page==="galleries"||page==="portfolio")bindGalleryTiles();
   if(typeof previewCards==="function")previewCards();
 }
@@ -914,7 +915,7 @@ function close() {
   if ($("#modal").open) $("#modal").close();
 }
 const field = (name, label, type = "text", value = "", opts = {}) =>
-  `<div class="field"><label for="f-${name}">${esc(label)}</label>${type === "select" ? `<select id="f-${name}" name="${name}" ${opts.required ? "required" : ""}>${opts.options.map((v) => `<option ${v === value ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>` : type === "textarea" ? `<textarea id="f-${name}" name="${name}" ${opts.required ? "required" : ""}>${esc(value)}</textarea>` : `<input id="f-${name}" name="${name}" type="${type}" value="${esc(value)}" ${opts.required ? "required" : ""} ${type === "number" ? 'min="0" step="0.01"' : ""} ${type === "file" ? 'accept="image/*"' : ""}>`}</div>`;
+  `<div class="field"><label for="f-${name}">${esc(label)}</label>${type === "select" ? `<select id="f-${name}" name="${name}" ${opts.required ? "required" : ""}>${opts.options.map((v) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>` : type === "textarea" ? `<textarea id="f-${name}" name="${name}" ${opts.required ? "required" : ""}>${esc(value)}</textarea>` : `<input id="f-${name}" name="${name}" type="${type}" value="${esc(value)}" ${opts.required ? "required" : ""} ${type === "number" ? 'min="0" step="0.01"' : ""} ${type === "file" ? 'accept="image/*"' : ""}>`}</div>`;
 const req = { required: true };
 const options = (name, label, value, opts) =>
   field(name, label, "select", value, { options: opts, required: true });

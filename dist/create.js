@@ -48,7 +48,7 @@ function createCollection(portfolio,fields=""){
           ${portfolio?'<label class="filePick"><input id="applySite" type="checkbox"> Update my portfolio design and cover</label><small>Existing page settings stay unchanged unless selected. Publish the page separately to go live.</small>':""}
           <fieldset id="setupLook">
             ${presetButtons()}
-            <div class="sf-sample"><div class="sampleBanner"><small>PREVIEW</small><h2></h2></div><p class="sf-welcome"></p><div class="sampleGrid"><div class="sampleFrame"></div><div class="sampleFrame"></div><div class="sampleFrame"></div></div></div>
+            <div class="sf-sample"><div class="sampleBanner"><small>PREVIEW</small><h2></h2></div><p class="sf-welcome"></p><div class="sampleGrid">${sampleFrames()}</div></div>
             <div class="form-grid">${controls}</div>
           </fieldset>
         </div>
@@ -86,7 +86,7 @@ function createCollection(portfolio,fields=""){
     const banner=sample.querySelector(".sampleBanner");
     banner.querySelector("img")?.remove();
     if(cover?.thumb)banner.prepend(cover.thumb.cloneNode());
-    const photos=entries.filter(x=>x.thumb).slice(0,3);
+    const photos=entries.filter(x=>x.thumb).slice(0,9);
     sample.querySelectorAll(".sampleFrame").forEach((node,i)=>{
       node.replaceChildren();if(photos[i])node.append(photos[i].thumb.cloneNode());
     });
@@ -159,7 +159,7 @@ function createCollection(portfolio,fields=""){
           if(active||!x.card.isConnected){x.queued=false;return}
           const img=new Image();img.alt=x.file.name;img.src=data;x.thumb=img;
           x.card.querySelector(".sourceArt").replaceChildren(img);
-          if(x===cover||entries.filter(photo).indexOf(x)<3)preview();
+          if(x===cover||entries.filter(photo).indexOf(x)<9)preview();
         }catch{x.card.querySelector(".sourceArt").textContent="No preview"}
     });
   }

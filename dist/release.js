@@ -883,6 +883,7 @@ async function publicSite(id) {
     const data = JSON.parse(r.payload);
     document.title = data.name + " · Portfolio";
     main.innerHTML = showcase(data);
+    arrangeRows(main.querySelector(".folio"));
     if (data.booking?.open) await visitorPanel($("#intake"), data, id);
   } catch {
     main.textContent = "This portfolio is unavailable.";

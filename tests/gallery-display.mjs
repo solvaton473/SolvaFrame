@@ -30,7 +30,7 @@ try {
   await p.reload();
   await p.waitForSelector("body:not(.opening)");
   const saved=await p.evaluate(()=>galleryGet("trial").display);
-  assert.deepEqual(saved,{...picks,align:"Left",spacing:"Standard",shape:"Auto",welcome:"Welcome <b>friends</b>"});
+  assert.deepEqual(saved,{...picks,firstrow:"Panorama",secondrow:"Portrait pair",thirdrow:"Square trio",corners:"Default",frame:"None",align:"Left",spacing:"Standard",shape:"Auto",welcome:"Welcome <b>friends</b>"});
   // Simulate an active link, changing only the encrypted directory.
   await p.evaluate(async()=>{
     const g=galleryGet("trial"),seed=randomHex(32);
@@ -53,6 +53,11 @@ try {
     await p.locator("#galleryMenu-trial").locator("..").hover();
     await p.click('[data-act=galleryDisplay][data-id=trial]');
     await p.selectOption("#f-palette",apply?"Ivory":"Evergreen");
+    if(apply){
+      await p.selectOption("#f-layout","Mixed");
+      await p.selectOption("#f-secondrow","Landscape pair");
+      await p.selectOption("#f-frame","Fine line");
+    }
     if(apply) await p.check("input[name=updateLinks]");
     await p.click("#displayEditor .primary");
     await p.waitForSelector("#displayEditor",{state:"detached"});
@@ -108,10 +113,11 @@ try {
       await c.click("#redeem button");
     }
     await c.waitForSelector("#sfGrid img");
-    assert.equal(await c.inputValue("#sfLayout"),mode==="legacy"?"Grid":"Mosaic");
+    assert.equal(await c.inputValue("#sfLayout"),mode==="legacy"?"Grid":"Mixed");
     assert.equal(await c.locator(".getFiles:visible,.sf-get,#sfZip").count(),0);
     if(mode!=="legacy"){
       await c.selectOption("#sfGroup","1");
+      assert.equal(await c.locator("#sfGrid article:visible").first().getAttribute("data-row"),"Panorama");
       assert.equal(await c.getAttribute("#sfAll","aria-pressed"),"false");
       assert.equal(await c.locator("#sfGrid article:visible").count(),2);
       await c.selectOption("#sfGroup","all");
@@ -123,7 +129,7 @@ try {
     await c.locator(".sf-heart").first().click();
     for(const width of [390,1280]){
       await c.setViewportSize({width,height:844});
-      for(const layout of ["Grid","Journal","Mosaic"]){
+      for(const layout of ["Grid","Journal","Mosaic","Mixed"]){
         await c.selectOption("#sfLayout",layout);
         assert.equal(await c.evaluate(()=>document.body.scrollWidth),width);
         assert.equal(await c.locator('.sf-heart[aria-pressed=true]').count(),1);

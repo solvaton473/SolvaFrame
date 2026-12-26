@@ -1,4 +1,4 @@
-# SolvaFrame v1.5.3
+# SolvaFrame v1.6.0
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -117,3 +117,9 @@ Each card shows the cover and name. Hover or use Tab to reveal actions. Tap the 
 ### Gallery and portfolio previews in 1.5.3
 
 Cards show the cover and name. Hover or use Tab to reach the controls. Click or tap the cover or name for a full preview, then use Options to manage the item on touchscreens. Gallery previews support group filtering and arrow keys in the media viewer. The studio portfolio opens with the selected work and includes private drafts. Choose Published only to see the public selection. Previewing does not create a link or publish changes.
+
+### Mixed designs in 1.6.0
+
+Choose Customize display for a gallery or Design portfolio for your site. Select Mixed under Layout, then choose up to three rows. Try Editorial, Lagoon or Bloom for a starting point. The sequence repeats in display order and adapts to the available width. Filters recalculate the rows. Full image preserves uncropped photos within each frame.
+
+Save the design. To change existing gallery links, select the active link update option. Publish the portfolio again when you want visitors to see its new design.

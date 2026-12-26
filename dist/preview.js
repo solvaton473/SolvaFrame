@@ -45,6 +45,7 @@ function openCollectionPreview(id,portfolio,menu){
         body.innerHTML='<div class="draftNote">Private preview · Includes drafts</div>'+designedSite(data);
         body.querySelectorAll(".folioWork article")[state.portfolio.indexOf(item)]?.classList.add("previewFocus");
       }
+      arrangeRows(body.querySelector(".folio"));
       dialog.scrollTop=0;
       scope.textContent=published?"Include drafts":"Published only";
     }
@@ -90,6 +91,7 @@ function openCollectionPreview(id,portfolio,menu){
     const included=new Set(visible);
     guest.querySelector("#sfPlay")?.toggleAttribute("disabled",!visible.length);
     order.forEach(i=>cards[i].hidden=!included.has(i));
+    arrangeRows(guest);
   };
   if(items.length)guest.querySelector("#sfPlay").onclick=()=>openMediaPreview(items,visible,visible[0],proof);
 }

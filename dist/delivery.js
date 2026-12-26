@@ -1485,15 +1485,21 @@ function emailPanel(g, s, custom) {
 }
 
 // Only these values can cross the boundary into a shared gallery.
+const rowStyles=["Panorama","Portrait pair","Landscape pair","Square trio","Single photo"];
 const displayChoices = {
-  palette: ["Colour theme", "Midnight", "Ivory", "Evergreen"],
-  layout: ["Layout", "Grid", "Mosaic", "Journal"],
+  palette: ["Colour theme", "Midnight", "Ivory", "Evergreen", "Rose", "Ocean", "Sand"],
+  layout: ["Layout", "Grid", "Mosaic", "Journal", "Mixed"],
+  firstrow:["First row",...rowStyles],
+  secondrow:["Second row","Portrait pair",...rowStyles.filter(x=>x!=="Portrait pair"),"Skip"],
+  thirdrow:["Third row","Square trio",...rowStyles.filter(x=>x!=="Square trio"),"Skip"],
+  corners:["Corners","Default","Sharp","Soft","Rounded"],
+  frame:["Photo border","None","Fine line","White mat","Black mat"],
   crop: ["Thumbnails", "Fill", "Full image"],
   banner: ["Cover", "Full", "Compact", "Title only", "Split"],
   align: ["Title position", "Left", "Centre", "Right"],
   spacing: ["Spacing", "Standard", "Close", "Airy"],
   shape: ["Photo shape", "Auto", "Portrait", "Square", "Landscape"],
-  font: ["Title style", "Classic", "Modern"],
+  font: ["Title style", "Classic", "Modern", "Typewriter"],
   tempo: ["Slide duration", "5 seconds", "3 seconds", "8 seconds", "12 seconds"],
 };
 function galleryStyle(source) {
@@ -1505,6 +1511,7 @@ function galleryStyle(source) {
 }
 function paintGallery(host, style) {
   for (const key of Object.keys(displayChoices)) host.dataset[key] = style[key];
+  arrangeRows(host);
   const message = host.querySelector(".sf-welcome");
   message.textContent = style.welcome;
   message.hidden = !style.welcome;
@@ -1522,7 +1529,7 @@ acts.galleryDisplay = (id) => {
     '<form id="displayEditor" class="studioDesign"><section><div class="previewBar"><strong>Live preview</strong></div><div class="sf-sample" aria-label="Gallery preview">' +
     '<div class="sampleBanner"><small>GALLERY PREVIEW</small><h2>' + esc(g.title) +
     '</h2></div><p class="sf-welcome"></p><div class="sampleGrid">' +
-    Array.from({length:4},()=>'<div class="sampleFrame"></div>').join("") +
+    sampleFrames() +
     '</div></div><p class="muted">The preview uses small photos or sample tiles. Choose the default cover under Cover & groups.</p></section><aside>' + presetButtons() + '<div class="form-grid">' + choices + '</div>' +
     field("welcome","Welcome message for clients (optional, 180 characters)","textarea",current.welcome) +
     '<p class="muted">This design applies to future links for this gallery. Link settings can override the gallery cover. Keep private details out of the welcome message.</p>' +
@@ -2044,7 +2051,7 @@ async function openShared(fragment) {
             esc(new Date(expiresAt).toLocaleString()) +
             "</p>"
           : "") +
-        '<div class="sf-tools"><label class="sf-layout">Layout <select id="sfLayout"><option>Grid</option><option>Mosaic</option><option>Journal</option></select></label><button id="sfAll" aria-pressed="true">All files</button><button id="sfPicks" aria-pressed="false"></button><button id="sfShare">Share favourites</button>' +
+        '<div class="sf-tools"><label class="sf-layout">Layout <select id="sfLayout">'+albumOptions(displayChoices.layout.slice(1))+'</select></label><button id="sfAll" aria-pressed="true">All files</button><button id="sfPicks" aria-pressed="false"></button><button id="sfShare">Share favourites</button>' +
         (names.length?'<select id="sfGroup" aria-label="Group">'+albumFilter(names,indices.some(i=>groupFor(i)<0))+'</select>':"")+
         '<select id="sfSort" aria-label="Sort gallery">'+albumOptions(["Studio order","Upload order","Newest first",...(!proof?["Name A–Z","Name Z–A"]:[]),...(names.length?["Group order"]:[])])+'</select>'+
         '</div><p id="sfStatus" role="status"></p><div id="sfGrid"></div><div id="sfNone" hidden>No favourites yet. Select the heart on a photo or video.</div>' +
@@ -2053,6 +2060,7 @@ async function openShared(fragment) {
       $("#sfLayout").value = style.layout;
       $("#sfLayout").onchange = e => {
         guest.dataset.layout = galleryStyle({layout:e.target.value}).layout;
+        arrangeRows(guest);
       };
       const grid = $("#sfGrid"),
         status = $("#sfStatus"),
@@ -2198,6 +2206,7 @@ async function openShared(fragment) {
           if(!proof)node.querySelector("input").checked=selected.has(i);
           paintHeart(node.querySelector(".sf-heart"), i);
         }
+        arrangeRows(guest);
         paintHeart($("#slideHeart"), position);
       }
       function favourite(i) {
