@@ -1,0 +1,64 @@
+import {chromium} from "playwright-core";
+import assert from "node:assert/strict";
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--no-sandbox"]});
+const origin="http://localhost:8183/";
+const errors=[];
+try{
+  const page=await browser.newPage({viewport:{width:1360,height:910}});
+  page.on("pageerror",e=>errors.push(e.message));
+  page.setDefaultTimeout(4500);
+  await page.route("**/v1/**",r=>r.fulfill({status:401,json:{}}));
+  await page.goto(origin);
+  await page.waitForSelector("body:not(.opening)");
+  await page.evaluate(async()=>{
+    const logo=await imageData(new File([await (await fetch("mark.webp")).blob()],"mark.webp",{type:"image/webp"}));
+    state.studio.site={slug:"test",tagline:"Every Frame. A Taste of Life."};
+    state.portfolio.forEach(item=>item.image=logo);
+    state.portfolio.push({id:"logo",kind:"product",title:"Studio identity",image:logo,published:true});
+    go("portfolio");
+  });
+  await page.click('[data-act="earlierWork"][data-id=pf2]');
+  assert.equal(await page.evaluate(()=>state.portfolio[0].id),"pf2");
+  await page.click('[data-act="designSite"]');
+  await page.click('[data-look=Noir]');
+  await page.selectOption("#f-featureId","pf1");
+  await page.selectOption("#f-captions","Title only");
+  await page.click("#compactPreview");
+  assert.equal(await page.locator(".folioWork article").count(),3);
+  assert.equal(await page.locator(".folioBar img").count(),1);
+  if(process.env.REVIEW)await page.screenshot({path:"/tmp/editor.png"});
+  await page.click("#folioEditor button.primary");
+  await page.waitForSelector("#folioEditor",{state:"detached"});
+  await page.reload();
+  await page.waitForSelector("body:not(.opening)");
+  await page.evaluate(()=>go("website"));
+  await page.click('[data-act="customSite"]');
+  await page.fill("#f-tagline","Every Frame. A Taste of Life.");
+  await page.click("#record-form button.primary");
+  const data=await page.evaluate(()=>websiteData());
+  assert.equal(data.design.palette,"Midnight");
+  assert.equal(data.items.find(x=>x.featured).title,"Coastal wedding");
+  assert.ok(!JSON.stringify(data).includes("Island in motion"));
+  assert.ok(data.items.every(x=>!("id" in x)) && !("featureId" in data.design));
+  data.booking={open:true,terms:"Test only",services:[{name:"Session",minutes:45,cents:0}]};
+  await page.route("**/showcases/rows/test",r=>r.fulfill({json:{payload:JSON.stringify(data)}}));
+  await page.goto(origin+"?portfolio=test");
+  await page.waitForSelector("#clientLogin");
+  assert.equal(await page.locator(".folioCopy p:visible").count(),0);
+  for(const width of [1280,390,320]){
+    await page.setViewportSize({width,height:860});
+    assert.equal(await page.evaluate(()=>document.body.scrollWidth),width);
+  }
+  await page.click('[data-category="portrait"]');
+  assert.equal(await page.locator(".folioPhoto:visible").count(),1);
+  await page.click('[data-category="All"]');
+  await page.locator(".folioPhoto").first().click();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.textContent(".folioLight strong"),"Coastal wedding");
+  await page.keyboard.press("Escape");
+  await page.click("[data-jump]");
+  await page.click("#clientLogin");
+  await page.waitForSelector("#google");
+  assert.deepEqual(errors,[]);
+  console.log("Design, ordering, draft exclusion, mobile layout, filters, viewer and booking entry passed.");
+}finally{await browser.close()}

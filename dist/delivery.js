@@ -1688,7 +1688,10 @@ const displayChoices = {
   palette: ["Colour theme", "Midnight", "Ivory", "Evergreen"],
   layout: ["Layout", "Grid", "Mosaic", "Journal"],
   crop: ["Thumbnails", "Fill", "Full image"],
-  banner: ["Cover", "Full", "Compact", "Title only"],
+  banner: ["Cover", "Full", "Compact", "Title only", "Split"],
+  align: ["Title position", "Left", "Centre", "Right"],
+  spacing: ["Spacing", "Standard", "Close", "Airy"],
+  shape: ["Photo shape", "Auto", "Portrait", "Square", "Landscape"],
   font: ["Title style", "Classic", "Modern"],
   tempo: ["Slide duration", "5 seconds", "3 seconds", "8 seconds", "12 seconds"],
 };
@@ -1715,20 +1718,21 @@ acts.galleryDisplay = (id) => {
   const choices = Object.entries(displayChoices).map(([key,[label,...values]]) =>
     options(key,label,current[key],values)).join("");
   modal("Client gallery display",
-    '<form id="displayEditor"><div class="sf-sample" aria-label="Gallery preview">' +
+    '<form id="displayEditor" class="studioDesign"><section><div class="previewBar"><strong>Live preview</strong></div><div class="sf-sample" aria-label="Gallery preview">' +
     '<div class="sampleBanner"><small>GALLERY PREVIEW</small><h2>' + esc(g.title) +
     '</h2></div><p class="sf-welcome"></p><div class="sampleGrid">' +
     Array.from({length:4},()=>'<div class="sampleFrame"></div>').join("") +
-    '</div></div><div class="form-grid">' + choices + '</div>' +
+    '</div></div><p class="muted">The preview uses small photos or sample tiles. The shared cover is set in link settings.</p></section><aside>' + presetButtons() + '<div class="form-grid">' + choices + '</div>' +
     field("welcome","Welcome message for clients (optional, 180 characters)","textarea",current.welcome) +
     '<p class="muted">This design applies to future links for this gallery. Choose a cover photo in link settings. Keep private details out of the welcome message.</p>' +
     (live().length ? '<label class="agreement"><input name="updateLinks" type="checkbox"> Also update ' +
       live().length + ' active link(s) on next open. Files and access stay the same.</label>' : '') +
     '<p role="status"></p><div class="actions"><button class="primary">Save display</button>' +
-    '<button type="button" id="displayReset">Reset preview</button><button type="button" data-act="close">Cancel</button></div></form>');
+    '<button type="button" id="displayReset">Reset preview</button><button type="button" data-act="close">Cancel</button></div></aside></form>');
   const editor = $("#displayEditor"), sample = editor.querySelector(".sf-sample");
   editor.elements.welcome.maxLength = 180;
   const preview = () => paintGallery(sample,galleryStyle(Object.fromEntries(new FormData(editor))));
+  wirePresets(editor,preview);
   editor.oninput = preview;
   $("#displayReset").onclick = () => {
     for (const [k,v] of Object.entries(galleryStyle())) editor.elements[k].value = v;
@@ -2491,8 +2495,10 @@ async function openShared(fragment) {
         cards[i] = card;
         grid.append(card);
         artMap.set(card, i);
-        observer.observe(card);
+        if (i === cover) pendingArt.push(i);
+        else observer.observe(card);
       }
+      pump();
       function setRunning(value) {
         running = value;
         clearTimeout(timer);

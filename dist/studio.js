@@ -620,7 +620,7 @@ const views = {
     heading(
       "Portfolio",
       "Prepare a showcase for your studio.",
-      button("＋ Add work", "newPortfolio", "", "primary"),
+      button("＋ Add work", "newPortfolio", "", "primary") + button("Design portfolio", "designSite") + button("Portfolio website","go","website"),
     ) +
     filters(["Published", "Draft"]) +
     `<div class="grid three">${
@@ -633,7 +633,7 @@ const views = {
         )
         .map(
           (p) =>
-            `<div class="card media-card">${cover(p.kind, p.kind, p.image)}<div class="media-body"><h3>${esc(p.title)}</h3><p class="muted">${esc(p.description)}</p>${pill(p.published ? "Published" : "Draft")}<div class="actions">${button(p.published ? "Unpublish" : "Publish", "togglePortfolio", p.id, "small")}${button("Delete", "deletePortfolio", p.id, "small danger")}</div></div></div>`,
+            `<div class="card media-card">${cover(p.kind, p.kind, p.image)}<div class="media-body"><h3>${esc(p.title)}</h3><p class="muted">${esc(p.description)}</p>${pill(p.published ? "Published" : "Draft")}<div class="actions">${button(p.published ? "Unpublish" : "Publish", "togglePortfolio", p.id, "small")}${button("Edit","editWork",p.id,"small")}${state.portfolio.indexOf(p)>0?button("Move earlier","earlierWork",p.id,"small"):""}${state.portfolio.indexOf(p)<state.portfolio.length-1?button("Move later","laterWork",p.id,"small"):""}${button("Delete", "deletePortfolio", p.id, "small danger")}</div></div></div>`,
         )
         .join("") || empty("No portfolio items")
     }</div>`,

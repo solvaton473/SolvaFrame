@@ -1,0 +1,138 @@
+// Shared visual settings. Gallery links never carry portfolio files or vice versa.
+const looks = {
+  Coast: {palette:"Ivory",font:"Classic",banner:"Split",layout:"Grid",spacing:"Airy",align:"Left",shape:"Portrait",crop:"Fill"},
+  Noir: {palette:"Midnight",font:"Modern",banner:"Full",layout:"Mosaic",spacing:"Close",align:"Centre",shape:"Square",crop:"Fill"},
+  Grove: {palette:"Evergreen",font:"Classic",banner:"Compact",layout:"Journal",spacing:"Standard",align:"Centre",shape:"Landscape",crop:"Full image"},
+};
+function presetButtons(){
+  return '<div class="looks" aria-label="Design presets">'+Object.keys(looks).map(name=>
+    '<button type="button" data-look="'+name+'"><i></i>'+name+'</button>').join("")+'</div>';
+}
+function wirePresets(editor,preview){
+  for(const btn of editor.querySelectorAll("[data-look]")) btn.onclick=()=>{
+    for(const [key,value] of Object.entries(looks[btn.dataset.look])) editor.elements[key].value=value;
+    preview();
+  };
+}
+const folioChoices = {
+  ...displayChoices,
+  captions:["Captions","Title and description","Title only","Images only"],
+  categories:["Category filters","Show","Hide"],
+};
+delete folioChoices.tempo;
+const folioStyle = source => Object.fromEntries(Object.entries(folioChoices).map(([key,[,first,...more]])=>
+  [key,more.includes(source?.[key])?source[key]:first]));
+const safePicture = item => /^data:image\/(jpeg|png|webp);base64,/i.test(item?.image||"") ? item.image : "";
+function designedSite(data) {
+  const design=folioStyle(data.design);
+  const tags=Object.entries(design).map(([k,v])=>' data-'+k+'="'+esc(v)+'"').join("");
+  const logo=data.items.find(i=>i.logo && safePicture(i));
+  const work=data.items.filter(i=>i!==logo);
+  const image=safePicture(work.find(i=>i.featured)) || safePicture(work.find(safePicture));
+  const categories=[...new Set(work.map(i=>i.kind).filter(Boolean))];
+  const canBook=data.booking?.open;
+  const email=validAddress(data.contact)?'<a href="mailto:'+esc(data.contact)+'">Enquire</a>':"";
+  const filters=categories.length>1 && design.categories==="Show"?
+    '<nav class="folioFilters" aria-label="Filter work">'+["All",...categories].map(k=>
+    '<button type="button" data-category="'+esc(k)+'" aria-pressed="'+(k==="All")+'">'+esc(k)+'</button>').join("")+'</nav>':"";
+  return '<section class="folio"'+tags+'><header class="folioBar"><strong>'+
+    (logo?'<img src="'+esc(logo.image)+'" alt="">':"")+esc(data.name)+'</strong><div>'+email+
+    (canBook?'<button type="button" data-jump>Book a session ↘</button>':"")+'</div></header>'+
+    '<div class="folioHero'+(image?'':' noImage')+'">'+
+    (image && design.banner!=="Title only"?'<img src="'+esc(image)+'" alt="">':"")+
+    '<div><small>'+esc(data.location)+'</small><h1>'+esc(data.name)+'</h1><p>'+esc(data.tagline||data.bio)+'</p></div></div>'+
+    (work.length?'<div class="folioHeading"><strong>Selected work</strong>'+filters+'</div>':"")+
+    '<div class="folioWork">'+work.map((item,i)=>{
+      const src=safePicture(item);
+      return '<article data-kind="'+esc(item.kind)+'">'+
+        (src?'<button class="folioPhoto" type="button" aria-label="Open '+esc(item.title)+'"><img loading="lazy" src="'+esc(src)+'" alt="'+esc(item.title)+'"></button>':
+         '<div class="folioText">'+String(i+1).padStart(2,"0")+'</div>')+
+        '<div class="folioCopy"><h2>'+esc(item.title)+'</h2><p>'+esc(item.description)+'</p></div></article>';
+    }).join("")+'</div>'+
+    (canBook?'<section class="intake card" id="intake"></section>':"")+
+    '<footer>Portfolio by SolvaFrame</footer></section>';
+}
+document.addEventListener("click",e=>{
+  const host=e.target.closest(".folio");
+  if(!host)return;
+  const filter=e.target.closest("[data-category]");
+  if(filter){
+    for(const btn of host.querySelectorAll("[data-category]"))btn.setAttribute("aria-pressed",String(btn===filter));
+    for(const item of host.querySelectorAll("[data-kind]"))item.hidden=filter.dataset.category!=="All" && item.dataset.kind!==filter.dataset.category;
+  }
+  if(e.target.closest("[data-jump]"))host.querySelector("#intake")?.scrollIntoView({block:"start"});
+  const trigger=e.target.closest(".folioPhoto");
+  if(!trigger)return;
+  const pictures=[...host.querySelectorAll("article:not([hidden]) .folioPhoto")];
+  let index=pictures.indexOf(trigger);
+  const viewer=document.createElement("dialog");
+  viewer.className="folioLight";
+  viewer.setAttribute("aria-label","Portfolio viewer");
+  viewer.innerHTML='<div><span></span><button aria-label="Close viewer">Close ×</button></div><img alt=""><div><button aria-label="Previous photo">←</button><strong></strong><button aria-label="Next photo">→</button></div>';
+  document.body.append(viewer);
+  const [exit,prev,next]=viewer.querySelectorAll("button");
+  function show(step){
+    index=(index+step+pictures.length)%pictures.length;
+    const img=pictures[index].querySelector("img");
+    viewer.querySelector("img").src=img.src;
+    viewer.querySelector("img").alt=img.alt;
+    viewer.querySelector("strong").textContent=host.dataset.captions==="Images only"?"":img.alt;
+    viewer.querySelector("span").textContent=(index+1)+" / "+pictures.length;
+  }
+  exit.onclick=()=>viewer.close();
+  viewer.onclose=()=>{viewer.remove();trigger.focus({preventScroll:true})};
+  prev.disabled=next.disabled=pictures.length<2;
+  prev.onclick=()=>show(-1); next.onclick=()=>show(1);
+  viewer.onkeydown=ev=>{if(ev.key==="ArrowRight")show(1);if(ev.key==="ArrowLeft")show(-1)};
+  show(0); viewer.showModal();
+});
+acts.designSite=()=>{
+  if(role!=="creator")return;
+  const site=state.studio.site||{}, selected=site.design||looks.Coast;
+  const images=state.portfolio.filter(x=>x.published && safePicture(x));
+  const pick=(key,label,first,active)=>'<div class="field"><label for="f-'+key+'">'+label+'</label><select id="f-'+key+'" name="'+key+'"><option value="">'+first+'</option>'+
+    images.map(item=>'<option value="'+esc(item.id)+'" '+(item.id===active?'selected':'')+'>'+esc(item.title)+'</option>').join("")+'</select></div>';
+  const defaults=folioStyle(selected);
+  const settings=Object.entries(folioChoices).map(([k,[title,...values]])=>options(k,title,defaults[k],values)).join("");
+  modal("Portfolio design",'<form class="studioDesign" id="folioEditor"><section><div class="previewBar"><strong>Live preview</strong><button type="button" id="compactPreview" aria-pressed="false">Phone size</button></div><div id="folioPreview"></div></section><aside>'+
+    presetButtons()+'<p class="muted">Select a preset or adjust each detail. Only work marked Published appears here.</p>'+
+    '<div class="form-grid">'+pick("featureId","Cover image","First photo",selected.featureId)+
+    pick("logoId","Studio logo","Text only",selected.logoId??images.find(x=>x.title==="Studio identity")?.id)+settings+
+    '</div><p class="muted">The logo comes from your published images. Save your design, then publish the page to make it live.</p><div class="actions"><button class="primary">Save design</button><button type="button" data-act="close">Cancel</button></div></aside></form>');
+  const editor=$("#folioEditor"), preview=$("#folioPreview");
+  const values=()=>Object.fromEntries(new FormData(editor));
+  const paint=()=>{
+    const data=websiteData(values());
+    preview.innerHTML=designedSite({...data,booking:undefined});
+  };
+  wirePresets(editor,paint);editor.oninput=paint;paint();
+  $("#compactPreview").onclick=e=>{
+    const small=preview.classList.toggle("phoneSize");
+    e.currentTarget.setAttribute("aria-pressed",String(small));
+    e.currentTarget.textContent=small?"Full width":"Phone size";
+  };
+  editor.onsubmit=async e=>{
+    e.preventDefault();
+    const v=values();
+    if(v.logoId && v.logoId===v.featureId)return toast("Choose a different photo for the cover.");
+    state.studio.site={...site,design:v};
+    await save();close();render();
+    toast(dirty?"Design unsaved. Check studio sync.":"Design saved. Publish the page when ready.");
+  };
+};
+acts.editWork=id=>{
+  const item=state.portfolio.find(x=>x.id===id);
+  if(!item||role!=="creator")return;
+  form("Edit portfolio work",field("title","Title","text",item.title,req)+
+    options("kind","Category",item.kind,kinds)+field("description","Description","textarea",item.description)+
+    field("image","Replace image (optional, up to 1.5 MB)","file"),async v=>{
+      const image=v.image?.size?await imageData(v.image):item.image;
+      Object.assign(item,{title:v.title,kind:v.kind,description:v.description,image});
+    });
+};
+for(const [name,step] of [["earlierWork",-1],["laterWork",1]]) acts[name]=id=>{
+  if(role!=="creator")return;
+  const a=state.portfolio,i=a.findIndex(x=>x.id===id),j=i+step;
+  if(i<0||!a[j])return;
+  [a[i],a[j]]=[a[j],a[i]];save();render();
+};

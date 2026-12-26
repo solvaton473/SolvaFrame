@@ -16,6 +16,9 @@ try {
     go("galleries");
   });
   await p.click('[data-act=galleryDisplay][data-id=trial]');
+  await p.click("[data-look=Coast]");
+  await p.waitForSelector(".sf-sample[data-banner=Split][data-spacing=Airy]");
+  await p.click("#displayReset");
   const picks={palette:"Ivory",font:"Modern",layout:"Mosaic",crop:"Full image",banner:"Compact",tempo:"3 seconds"};
   for(const [name,value] of Object.entries(picks)) await p.selectOption("#f-"+name,value);
   await p.fill("#f-welcome","Welcome <b>friends</b>");
@@ -26,7 +29,7 @@ try {
   await p.reload();
   await p.waitForSelector("body:not(.opening)");
   const saved=await p.evaluate(()=>galleryGet("trial").display);
-  assert.deepEqual(saved,{...picks,welcome:"Welcome <b>friends</b>"});
+  assert.deepEqual(saved,{...picks,align:"Left",spacing:"Standard",shape:"Auto",welcome:"Welcome <b>friends</b>"});
   // Simulate an active link, changing only the encrypted directory.
   await p.evaluate(async()=>{
     const g=galleryGet("trial"),seed=randomHex(32);

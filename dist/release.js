@@ -802,7 +802,8 @@ acts.originals = async () => {
 };
 const showcasePath = "/tablesdb/solvaframe/tables/showcases/rows";
 const siteURL = (id) => home + "?portfolio=" + encodeURIComponent(id);
-const websiteData = () => ({
+const websiteData = (design=state.studio.site?.design) => ({
+  design: design ? folioStyle(design) : undefined,
   name: state.studio.name,
   bio: state.studio.bio,
   location: state.studio.location,
@@ -813,9 +814,13 @@ const websiteData = () => ({
   contact: state.studio.site?.contact,
   items: state.portfolio
     .filter((p) => p.published)
-    .map(({ title, description, image }) => ({ title, description, image })),
+    .map(({ id, title, description, image, kind }) => ({
+      title, description, image,
+      ...(design ? {kind,featured:!!id && id===design.featureId,logo:!!id && id===design.logoId} : {})
+    })),
 });
 function showcase(data) {
+  if (data.design) return designedSite(data);
   const color = ["Amber", "Ivory", "Sage"].includes(data.theme)
     ? data.theme
     : "Amber";
@@ -885,8 +890,8 @@ async function publicSite(id) {
 views.website = () =>
   heading(
     "Portfolio website",
-    "Choose a page name in Customise, mark work as Published in Portfolio and add services in Booking settings. Publish the page when you are ready.",
-    button("Customise", "customSite", "", "primary"),
+    "Choose a page name in Page settings, mark work as Published in Portfolio and add services in Booking settings. Publish the page when you are ready.",
+    button("Design portfolio","designSite","","primary") + button("Page settings", "customSite"),
   ) +
   '<div class="card"><div class="actions">' +
   button("Manage work", "go", "portfolio") +
@@ -926,11 +931,11 @@ acts.customSite = () => {
         "email",
         x.contact || "",
       ) +
-      options("theme", "Colour palette", x.theme || "Amber", [
+      (x.design ? '<p class="muted">Manage colours and layout in Design portfolio.</p>' : options("theme", "Colour palette", x.theme || "Amber", [
         "Amber",
         "Ivory",
         "Sage",
-      ]),
+      ])),
     (v) => {
       if (!/^[a-z0-9-]{3,35}$/i.test(v.slug))
         throw Error("Use 3–35 letters, numbers or hyphens.");
@@ -939,7 +944,7 @@ acts.customSite = () => {
         state.studio.publishedURL !== v.slug.toLowerCase()
       )
         throw Error("Unpublish before renaming your page.");
-      state.studio.site = { ...v, slug: v.slug.toLowerCase() };
+      state.studio.site = { ...x, ...v, slug: v.slug.toLowerCase() };
     },
   );
 };
@@ -950,7 +955,7 @@ acts.publishSite = async () => {
     msg = $("#siteStatus");
   if (!data.slug || !data.items.length)
     return (msg.textContent =
-      "Customise your page and mark at least one work as Published first.");
+      "Set a page name in Page settings and mark at least one work as Published first.");
   if (
     !confirm(
       "Publish these works, studio description, location, displayed contact information and any enabled booking services on the public web? Confirm you have permission to share all images.",

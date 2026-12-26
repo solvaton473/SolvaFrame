@@ -1,4 +1,4 @@
-# SolvaFrame v1.1.6
+# SolvaFrame v1.2.0
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -57,3 +57,11 @@ In Client galleries, choose Customize display. Preview the theme, layout, image 
 Saving applies the design to future links for that gallery. Select the checkbox to update active share links on the next open. This updates the encrypted display settings while keeping the original file selection and access controls. Older direct links keep their original design. Clients can switch layouts during viewing without changing the studio default.
 
 Run node tests/gallery-display.mjs alongside the local browser tests.
+
+## Design controls in 1.2.0
+
+Choose Customize display on a client gallery. Start with Coast, Noir or Grove, then adjust the cover style, title, spacing, crop, photo shape and slideshow duration. Choose the cover photo in link settings. Updating existing links is optional.
+
+Choose Design portfolio under Portfolio. Select published work for the cover and optional studio logo, check the phone preview and save. Edit or reorder individual pieces in Portfolio. Use Publish page under Portfolio website to apply changes to the public snapshot. Private galleries stay separate.
+
+Run tests/portfolio-design.mjs and tests/gallery-display.mjs with Playwright Core, CHROMIUM set to a browser executable and dist served at http://localhost:8183/.
