@@ -549,6 +549,7 @@ function render() {
   $("#crumb").textContent = nav.find((n) => n[0] === page)?.[1] || "Overview";
   $("#role").value = role;
   $("#content").innerHTML = views[page]();
+  mountWorkspace();
   if(page==="security")devicePanel();
   if(page==="website")arrangeRows($("#content .folio"));
   if(page==="galleries"||page==="portfolio")bindGalleryTiles();

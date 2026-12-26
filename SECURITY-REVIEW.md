@@ -1,3 +1,15 @@
+# SolvaFrame 2.0.0 release checks
+
+26 December 2026
+
+The order API requires verified accounts, derives identity from the session and uses a server-only table. The checkout service checks publication and the active workspace, recalculates totals and validates the status sequence. Local tests cover pricing, invalid codes, duplicate submissions, ownership, order transitions and gallery event checks. The service worker stores no private responses.
+
+Two disposable accounts with administrative email verification exercised the release candidate and live backend, including a temporary public listing, a discounted request, manual payment entry, fulfilment, reporting and a buyer receipt. No actual payment or email delivery was tested.
+
+Use one editor at a time. Updates check timestamps but simultaneous writes are not transactional. Download events are best effort. Payment records are manual and the service order ledger needs separate backup. This is a targeted release review, not an independent audit.
+
+---
+
 # SolvaFrame 1.7.5 security review
 
 26 December 2026

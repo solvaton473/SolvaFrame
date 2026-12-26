@@ -1,8 +1,17 @@
-# SolvaFrame v1.7.5
+# SolvaFrame v2.0.0
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
 The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created. Use fictional data for the public demo.
+
+## Studio 2.0
+
+* **1.8 · Photography store** — Create up to 24 digital products, prints, albums or packages. Enter prices in XCD, add optional private discount codes, set fulfilment terms, open the store and publish the portfolio. Republish after changing prices or terms. Closing blocks checkout on sync. Republish to remove the listing. New gallery snapshots can link to the store.
+* **Orders** — Clients sign in, describe their selection, review the server quote and submit. Check availability before accepting. Record payments and refunds only after independently checking funds. Prepare downloads from a dedicated gallery containing only purchased files. Share the password separately. Record fulfilment manually. Buyers can revisit [My requests and purchases](https://solvaframe.appwrite.network/?requests=mine). Refunds do not revoke previously shared links. Revoke them separately.
+* **1.9 · Insights** — Choose a date range for dated receipts, refunds and sessions. Load gallery activity on demand. Names may group unrelated clients. Gallery events are approximate and limited to recent activity. Desktop backup covers the workspace, excluding the separate service order ledger. Restored stores start closed.
+* **2.0 · Studio** — Search the menu, manage due dates in Studio tasks and choose Install app from Overview. The web app needs a network connection. No native app store release or automated email delivery is included.
+
+The service requires a private photo_orders table with no client permissions, row security off, required studio and buyer strings (36 each), payload string (6000) and key indexes on studio and buyer. Run node tests/store.mjs and node tests/reviews.mjs. For tests/commerce.mjs serve dist on localhost port 8184, install playwright-core and set CHROMIUM to your Chromium executable.
 
 ## Accept a first commercial booking
 

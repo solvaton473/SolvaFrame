@@ -360,7 +360,7 @@ async function signout() {
 function login() {
   modal(
     portfolioSlug || requestsOnly
-      ? "Sign in for bookings"
+      ? "Sign in for bookings and orders"
       : invite
         ? "Sign in with the invited email"
         : "Your private studio",
@@ -813,6 +813,7 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
         mode,
         title: g.title,
         studio: state.studio.name,
+        shopSlug:state.studio.shop?.open?state.studio.publishedURL:undefined,
         identity: publicIdentity(),
         count: s.count,
         amount,
@@ -2224,6 +2225,7 @@ async function openShared(fragment) {
         clientFeedback(guest,match[1],list[0].reviewProof,list,picks,refresh);
       const soundtrack=list[0].music?setupSound(light,()=>read(list[0].music,key)):null;
       setupComparison(guest,list,preview);
+      if(/^[a-z0-9-]{3,35}$/.test(root.shopSlug||""))guest.insertAdjacentHTML("beforeend",'<a class="storeJump" target="_blank" rel="noreferrer" href="?portfolio='+encodeURIComponent(root.shopSlug)+'#printStore">Order prints and downloads</a>');
       if(fragment.startsWith("#recipient="))offerGalleryShortcut(guest,match[1],root.title);
       const menu=$("#slideDownloads");
       const updateMenu=proof?null:downloadMenu(menu,order,names,groupFor,selected,(ids,zip,suffix)=>{
@@ -2319,6 +2321,8 @@ async function openShared(fragment) {
                 type: zip ? "application/zip" : items[0].type,
               }),
             );
+          if(fragment.startsWith("#recipient=")&&list[0].reviewProof)
+            service("galleryDownload",{id:match[1],proof:list[0].reviewProof,count:items.length}).catch(()=>{});
           status.textContent =
             "Download prepared · " +
             items.length +

@@ -65,7 +65,7 @@ export default async function ({ req, res }) {
     check(typeof a === "string");
     // Only the owner can read the underlying row directly. A recipient gets
     // the encrypted directory, never the workspace, email or other links.
-    if (["galleryDirectory","studioReview","clientReview","saveReview","clearReview"].includes(a)) {
+    if (["galleryDirectory","studioReview","clientReview","saveReview","clearReview","galleryDownload"].includes(a)) {
       check(typeof b.id === "string" && /^[a-f0-9-]{36}$/.test(b.id));
       const row = await call("/tablesdb/solvaframe/tables/gallery_links/rows/" + b.id);
       check(row && !row.$permissions.includes('read("any")'));
@@ -89,13 +89,19 @@ export default async function ({ req, res }) {
         if(owner && link.reviewHash){
           // Log directory access separately from approved selections and comments.
           const log=await get(logId);
-          await write(logId,{times:[now,...(log?.times||[])].slice(0,30)},!!log);
+          await write(logId,{...log,times:[now,...(log?.times||[])].slice(0,30)},!!log);
         }
         const {locked,until,data} = link;
         return send({payload:JSON.stringify({locked,until,data})});
       }
       // Access to the unlocked file index is required even for paid galleries.
       check(owner && typeof b.proof==="string" && b.proof.length===64 && digest(b.proof)===link.reviewHash);
+      if(a==="galleryDownload"){
+        check(Number.isSafeInteger(b.count)&&b.count>0&&b.count<=link.count);
+        const log=await get(logId);
+        await write(logId,{times:[],...log,downloads:[{at:now,count:b.count},...(log?.downloads||[])].slice(0,100)},!!log);
+        return send({saved:true});
+      }
       const thread=await get(token);
       if(a==="clientReview")return send({thread});
       check(Array.isArray(b.picks) && b.picks.length<=10000 && b.picks.every(i=>Number.isInteger(i)&&i>=0&&i<link.count));
@@ -125,6 +131,73 @@ export default async function ({ req, res }) {
       return { page, studio: owners[0] };
     };
     const clean = (s, n) => typeof s === "string" && s.trim() && s.length <= n;
+    // Studio, price, currency and buyer identity come from trusted records.
+    const orders = "/tablesdb/solvaframe/tables/photo_orders/rows";
+    if (a==="shopQuote" || a==="placeOrder") {
+      const {page,studio}=await pageOwner(b.slug);
+      const published=JSON.parse(page.payload);
+      const workspace=await call("/tablesdb/solvaframe/tables/workspaces/rows/"+studio);
+      check(workspace?.$permissions.includes('update("user:'+studio+'")'));
+      const profile=JSON.parse(workspace.payload).workspaces.studio.studio;
+      const shop=profile.shop;
+      check(studio!==uid && profile.publishedURL===b.slug && shop?.open===true &&
+        published.shop?.version===shop.version && b.version===shop.version && typeof b.version==="string",
+        "Store changed or closed. Refresh the page.");
+      check(Array.isArray(b.cart)&&b.cart.length>0&&b.cart.length<=24);
+      const lines=b.cart.map(line=>{
+        const product=shop.products.find(v=>v.id===line.id);
+        check(product && clean(product.name,80) && ["Digital","Print","Album","Package"].includes(product.kind));
+        check(Number.isSafeInteger(product.cents)&&product.cents>0&&product.cents<=10000000);
+        check(Number.isSafeInteger(line.qty)&&line.qty>0&&line.qty<=50);
+        return {name:product.name,kind:product.kind,id:product.id,qty:line.qty,cents:product.cents};
+      });
+      check(new Set(lines.map(l=>l.id)).size===lines.length);
+      const subtotal=lines.reduce((sum,l)=>sum+l.qty*l.cents,0);
+      let discount=0;
+      if(b.coupon){
+        check(typeof b.coupon==="string"&&b.coupon.length<=32);
+        const deal=shop.discounts?.find(d=>d.code===b.coupon.trim().toUpperCase());
+        check(deal&&Number.isInteger(deal.percent)&&deal.percent>=1&&deal.percent<=95&&
+          (!deal.end||deal.end>=new Date(Date.now()-14400000).toISOString().slice(0,10)),"Code invalid or expired.");
+        discount=Math.round(subtotal*deal.percent/100);
+      }
+      const quote={lines,subtotal,discount,total:subtotal-discount,currency:"XCD"};
+      check(quote.total>0);
+      if(a==="shopQuote")return send(quote);
+      check(b.total===quote.total&&typeof b.ref==="string"&&/^[a-f0-9-]{36}$/.test(b.ref));
+      check(clean(b.name,80)&&typeof b.note==="string"&&b.note.length<=500);
+      const orderId=key("o",JSON.stringify([studio,uid,b.ref]));
+      const previous=await call(orders+"/"+orderId);
+      if(previous){check(previous.buyer===uid&&previous.studio===studio);return send({id:orderId})}
+      const order={...quote,client:b.name.trim(),email,store:String(profile.name).slice(0,100),slug:b.slug,note:b.note.trim(),
+        created:now,updated:now,status:"Requested"};
+      const payload=JSON.stringify(order);
+      check(payload.length<=6000);
+      await call(orders,"POST",{rowId:orderId,permissions:[],data:{studio,buyer:uid,payload}});
+      return send({id:orderId});
+    }
+    if(a==="shopOrders"||a==="myPurchases"){
+      const field=a==="shopOrders"?"studio":"buyer";
+      const qs=new URLSearchParams();
+      for(const q of [{method:"equal",attribute:field,values:[uid]},{method:"orderDesc",attribute:"$createdAt"},
+        {method:"limit",values:[40]},{method:"offset",values:[Number.isSafeInteger(b.offset)&&b.offset>=0?b.offset:0]}])
+        qs.append("queries[]",JSON.stringify(q));
+      const rows=await call(orders+"?"+qs);
+      return send({list:rows.rows.filter(r=>r[field]===uid).map(r=>({...JSON.parse(r.payload),id:r.$id})),total:rows.total});
+    }
+    if(a==="updateOrder"){
+      check(typeof b.id==="string"&&/^o[a-f0-9]{32}$/.test(b.id));
+      const row=await call(orders+"/"+b.id);
+      check(row&&row.studio===uid);
+      const order=JSON.parse(row.payload);
+      const next={Requested:["Accepted","Cancelled"],Accepted:["Paid","Cancelled"],Paid:["Fulfilled","Refunded"],Fulfilled:["Refunded"]};
+      check(order.updated===b.updated&&next[order.status]?.includes(b.status),"Refresh orders before changing this status.");
+      if(b.status==="Paid")order.paidAt=now;
+      if(b.status==="Refunded")order.refundedAt=now;
+      order.updated=now;order.status=b.status;
+      await call(orders+"/"+b.id,"PATCH",{data:{payload:JSON.stringify(order)}});
+      return send({saved:true});
+    }
     if (a === "bookSession") {
       const { page, studio } = await pageOwner(b.slug);
       const site = JSON.parse(page.payload),
@@ -550,6 +623,9 @@ export default async function ({ req, res }) {
       {
         error: [
           "Access denied",
+          "Code invalid or expired.",
+          "Store changed or closed. Refresh the page.",
+          "Refresh orders before changing this status.",
           "Verify your email before continuing",
           "Already submitted. Refresh to see the current record.",
         ].includes(e.message)

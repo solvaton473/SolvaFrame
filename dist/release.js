@@ -590,7 +590,7 @@ function emptyStudio(d) {
     !w.studio.site &&
     !w.studio.watermark &&
     !w.studio.deliveryPrefs &&
-    !w.studio.publishedURL &&
+    !w.studio.shop && !w.studio.tasks?.length && !w.studio.publishedURL &&
     !Object.keys(w.history || {}).length &&
     [
       ...privateKeys.map((k) => w[k]),
@@ -629,6 +629,7 @@ async function recover(b, msg) {
   // Never recreate a revoked portal, grant access, or republish from a recovery file.
   for (const c of w.clients) delete c.portal;
   delete w.studio.publishedURL;
+  if(w.studio.shop){w.studio.shop.open=false;delete w.studio.shop.published}
   if (w.studio.booking) w.studio.booking.open = false;
   for (const g of w.galleries) {
     delete g.link;
@@ -804,6 +805,7 @@ acts.originals = async () => {
 const showcasePath = "/tablesdb/solvaframe/tables/showcases/rows";
 const siteURL = (id) => brandedOrigin() + "?portfolio=" + encodeURIComponent(id);
 const websiteData = (design=state.studio.site?.design) => ({
+  shop:publicCatalogue(),
   identity:publicIdentity(),
   design: design ? folioStyle(design) : undefined,
   cover: design && state.studio.site?.coverImage ? {image:state.studio.site.coverImage} : undefined,
@@ -887,6 +889,7 @@ async function publicSite(id) {
     main.innerHTML = showcase(data);
     arrangeRows(main.querySelector(".folio"));
     if (data.booking?.open) await visitorPanel($("#intake"), data, id);
+    if(data.shop?.products?.length){main.insertAdjacentHTML("afterbegin",'<a class="storeJump" href="#printStore">Browse photography store ↓</a>'); await storefront(main,data,id);if(location.hash==="#printStore")$("#printStore").scrollIntoView()}
   } catch {
     main.textContent = "This portfolio is unavailable.";
   }
@@ -962,7 +965,7 @@ acts.publishSite = async () => {
       "Set a page name in Page settings and mark at least one work as Published first.");
   if (
     !confirm(
-      "Publish the portfolio cover, these works, studio description, location, displayed contact information and any enabled booking services on the public web? Confirm you have permission to share all images.",
+      "Publish the portfolio cover, these works, studio description, location, displayed contact information and any enabled store products, prices, terms and booking services on the public web? Confirm you have permission to share all images.",
     )
   )
     return;
@@ -997,6 +1000,7 @@ acts.publishSite = async () => {
       await api(showcasePath + "/" + data.slug, "PATCH", { data: record });
     }
     state.studio.publishedURL = data.slug;
+    if(state.studio.shop)state.studio.shop.published=data.shop?.version||"";
     await save();
     render();
   } catch (e) {
@@ -1017,6 +1021,7 @@ acts.removeSite = async () => {
   try {
     await api(showcasePath + "/" + encodeURIComponent(id), "DELETE");
     delete state.studio.publishedURL;
+    if(state.studio.shop)delete state.studio.shop.published;
     await save();
     render();
   } catch (e) {
@@ -1091,7 +1096,9 @@ if (requestsOnly) {
   main.className = "intake card customer";
   $(".shell").replaceWith(main);
   document.body.classList.remove("opening");
-  visitorPanel(main, {}, "");
+  visitorPanel(main, {}, "").then(()=>{
+    if(user?.emailVerification){main.insertAdjacentHTML("beforeend",'<h2>My purchases</h2><div id="myPurchases"></div>');paintOrders($("#myPurchases"),true)}
+  });
 } else if (portfolioSlug) publicSite(portfolioSlug);
 else if (location.hash.startsWith("#portal="))
   openPortal(location.hash.slice(8));
