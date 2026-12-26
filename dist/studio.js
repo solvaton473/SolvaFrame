@@ -959,10 +959,11 @@ function form(title, fields, onSubmit) {
     e.preventDefault();
     let data = Object.fromEntries(new FormData(e.target));
     try {
-      await onSubmit(data);
+      const onSaved = await onSubmit(data);
       save();
       close();
       render();
+      if (typeof onSaved === "function") onSaved();
       if (!user) toast("Saved in this demo.");
     } catch (err) {
       toast(err.message || "Could not save.");
@@ -1679,9 +1680,22 @@ bookingForm = function (id, creatorId, selectedDate) {
         end: d.end,
         status,
       };
+      if (
+        b?.source === "portfolio" &&
+        ["Cancelled", "Completed"].includes(b.status) &&
+        b.status !== x.status
+      )
+        throw Error("Create a new booking for a closed request.");
+      if (b?.source === "portfolio" && x.service.length > 150)
+        throw Error("Use a shorter service name.");
+      if (b?.source === "portfolio" && b.client !== x.client)
+        throw Error("Create a separate booking for a different client.");
+      if (b?.source === "portfolio" && x.status === "Confirmed" && !x.amount)
+        throw Error("Set the agreed session price before confirming.");
       bookingUpdate(b, x, d.automation);
       if (b) Object.assign(b, x);
       else state.bookings.push(x);
+      if (b?.source === "portfolio") return () => publishBookingStatus(b);
     },
   );
 };

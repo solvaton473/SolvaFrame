@@ -63,6 +63,177 @@ export default async function ({ req, res }) {
       a = b.action,
       now = new Date().toISOString();
     check(typeof a === "string");
+    const requests = "/tablesdb/solvaframe/tables/booking_requests/rows";
+    const pageOwner = async (slug) => {
+      check(typeof slug === "string" && /^[a-z0-9-]{3,35}$/.test(slug));
+      const page = await call(
+        "/tablesdb/solvaframe/tables/showcases/rows/" + slug,
+      );
+      check(page?.$permissions?.includes('read("any")'));
+      const owners = page.$permissions
+        .map((x) => /^update\("user:([\w.-]{1,36})"\)$/.exec(x)?.[1])
+        .filter(Boolean);
+      check(owners.length === 1);
+      return { page, studio: owners[0] };
+    };
+    const clean = (s, n) => typeof s === "string" && s.trim() && s.length <= n;
+    if (a === "bookSession") {
+      const { page, studio } = await pageOwner(b.slug);
+      const site = JSON.parse(page.payload),
+        offer = site.booking;
+      const workspace = await call(
+        "/tablesdb/solvaframe/tables/workspaces/rows/" + studio,
+      );
+      check(workspace?.$permissions.includes('update("user:' + studio + '")'));
+      const config = JSON.parse(workspace.payload).workspaces.studio.studio;
+      check(
+        config.publishedURL === b.slug &&
+          config.booking?.open === true &&
+          config.booking.version === offer?.version,
+      );
+      check(
+        studio !== uid &&
+          offer?.open === true &&
+          offer.version === b.version &&
+          clean(site.name, 120),
+      );
+      if (
+        !clean(b.name, 90) ||
+        !clean(b.service, 80) ||
+        typeof b.notes !== "string" ||
+        b.notes.length > 700 ||
+        b.consent !== true
+      )
+        return send({ error: "Check your name, service and brief." }, 400);
+      check(Array.isArray(offer.services) && offer.services.length <= 12);
+      const pack = offer.services.find((x) => x.name === b.service);
+      check(
+        pack &&
+          Number.isInteger(pack.minutes) &&
+          pack.minutes >= 15 &&
+          pack.minutes <= 720 &&
+          Number.isSafeInteger(pack.cents) &&
+          pack.cents >= 0 &&
+          pack.cents <= 100000000 &&
+          typeof offer.terms === "string" &&
+          offer.terms.length <= 600,
+      );
+      check(
+        typeof b.date === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(b.date) &&
+          typeof b.start === "string" &&
+          /^([01]\d|2[0-3]):[0-5]\d$/.test(b.start),
+      );
+      const t = Date.parse(b.date + "T" + b.start + ":00-04:00");
+      const local = (x) => new Date(x - 14400000).toISOString().slice(0, 16);
+      if (
+        !Number.isFinite(t) ||
+        t <= Date.now() ||
+        t > Date.now() + 366 * 86400000 ||
+        local(t) !== b.date + "T" + b.start ||
+        !local(t + pack.minutes * 60000).startsWith(b.date)
+      )
+        return send(
+          {
+            error:
+              "Choose a future session within one year that finishes the same day in Grenada.",
+          },
+          400,
+        );
+      const id = key("b", JSON.stringify([studio, uid, b.date]));
+      if (await call(requests + "/" + id))
+        return send(
+          {
+            error:
+              "You already requested this studio for that date. Check My requests.",
+          },
+          409,
+        );
+      const payload = {
+        studioName: site.name,
+        slug: b.slug,
+        name: b.name.trim(),
+        email,
+        service: pack.name,
+        amount: pack.cents / 100,
+        terms: offer.terms,
+        date: b.date,
+        start: b.start,
+        end: local(t + pack.minutes * 60000).slice(11),
+        notes: b.notes.trim(),
+        status: "Requested",
+        submitted: now,
+      };
+      await call(requests, "POST", {
+        rowId: id,
+        data: { studio, requester: uid, payload: JSON.stringify(payload) },
+        permissions: [],
+      });
+      return send({ id, status: payload.status });
+    }
+    if (["bookingInbox", "bookingSent"].includes(a)) {
+      const attr = a === "bookingInbox" ? "studio" : "requester",
+        qs = new URLSearchParams();
+      const offset =
+        Number.isSafeInteger(b.offset) && b.offset >= 0 ? b.offset : 0;
+      for (const q of [
+        { method: "equal", attribute: attr, values: [uid] },
+        { method: "orderDesc", attribute: "$createdAt" },
+        { method: "limit", values: [25] },
+        { method: "offset", values: [offset] },
+      ])
+        qs.append("queries[]", JSON.stringify(q));
+      const result = await call(requests + "?" + qs);
+      return send({
+        list: result.rows
+          .filter((x) => x[attr] === uid)
+          .map((x) => ({ ...JSON.parse(x.payload), id: x.$id })),
+        total: result.total,
+      });
+    }
+    if (a === "bookingDecision") {
+      check(typeof b.id === "string" && /^b[0-9a-f]{32}$/.test(b.id));
+      const row = await call(requests + "/" + b.id);
+      check(row && row.studio === uid);
+      const record = JSON.parse(row.payload);
+      const transitions = {
+        Requested: ["Reviewing", "Declined"],
+        Reviewing: ["Confirmed", "Cancelled", "Completed", "Declined"],
+        Confirmed: ["Cancelled", "Completed", "Reviewing"],
+      };
+      if (record.status !== b.status)
+        check(transitions[record.status]?.includes(b.status));
+      if (["Confirmed", "Completed", "Reviewing"].includes(b.status)) {
+        const ws = await call(
+          "/tablesdb/solvaframe/tables/workspaces/rows/" + uid,
+        );
+        check(ws?.$permissions.includes('update("user:' + uid + '")'));
+        const booking = JSON.parse(ws.payload).bookings.find(
+          (x) => x.id === b.id,
+        );
+        check(
+          booking &&
+            booking.status ===
+              (b.status === "Reviewing" ? "Pending" : b.status),
+        );
+        if (b.status !== "Reviewing") {
+          check(
+            typeof booking.service === "string" &&
+              booking.service.length <= 150 &&
+              Number.isFinite(booking.amount) &&
+              booking.amount >= 0,
+          );
+          for (const k of ["date", "start", "end", "service", "amount"])
+            record[k] = booking[k];
+        }
+      }
+      record.status = b.status;
+      record.updated = now;
+      await call(requests + "/" + b.id, "PATCH", {
+        data: { payload: JSON.stringify(record) },
+      });
+      return send({ status: b.status });
+    }
     const pid = key("p", uid);
     if (a === "account" || a === "request") {
       const old = await get(pid),

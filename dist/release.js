@@ -1,4 +1,4 @@
-// Studio release 1.0.1
+// Studio release 1.1.0
 const validAddress = (v) => {
   try {
     return !!oneAddress(v || "");
@@ -583,6 +583,7 @@ function emptyStudio(d) {
     d.activeStudio === "studio" &&
     Object.keys(d.workspaces).length === 1 &&
     w &&
+    !w.studio.booking &&
     !w.studio.site &&
     !w.studio.watermark &&
     !w.studio.publishedURL &&
@@ -624,6 +625,7 @@ async function recover(b, msg) {
   // Never recreate a revoked portal, grant access, or republish from a recovery file.
   for (const c of w.clients) delete c.portal;
   delete w.studio.publishedURL;
+  if (w.studio.booking) w.studio.booking.open = false;
   for (const g of w.galleries) {
     delete g.link;
     g.links = [];
@@ -802,6 +804,7 @@ const websiteData = () => ({
   bio: state.studio.bio,
   location: state.studio.location,
   slug: state.studio.site?.slug,
+  booking: state.studio.booking?.open ? state.studio.booking : undefined,
   tagline: state.studio.site?.tagline,
   theme: state.studio.site?.theme,
   contact: state.studio.site?.contact,
@@ -827,6 +830,9 @@ function showcase(data) {
       ? '<a class="contact" href="mailto:' +
         esc(data.contact) +
         '?subject=Booking%20enquiry">Enquire about a session ↗</a>'
+      : "") +
+    (data.booking?.open
+      ? '<section class="intake card" id="intake"></section>'
       : "") +
     '<div class="collection">' +
     data.items
@@ -856,6 +862,7 @@ async function publicSite(id) {
     const data = JSON.parse(r.payload);
     document.title = data.name + " · Portfolio";
     main.innerHTML = showcase(data);
+    if (data.booking?.open) await visitorPanel($("#intake"), data, id);
   } catch {
     main.textContent = "This portfolio is unavailable.";
   }
@@ -863,7 +870,7 @@ async function publicSite(id) {
 views.website = () =>
   heading(
     "Portfolio website",
-    "Choose Published works in Portfolio, then preview your page. Changes go live only when you publish.",
+    "Choose a page name in Customise, mark work as Published in Portfolio and add services in Booking settings. Publish the page when you are ready.",
     button("Customise", "customSite", "", "primary"),
   ) +
   '<div class="card"><div class="actions">' +
@@ -879,7 +886,8 @@ views.website = () =>
       "</a></p>"
     : "") +
   '<p id="siteStatus" role="status"></p></div>' +
-  showcase(websiteData());
+  requestSetup() +
+  showcase({ ...websiteData(), booking: undefined });
 acts.customSite = () => {
   const x = state.studio.site || {};
   form(
@@ -922,6 +930,7 @@ acts.customSite = () => {
 };
 acts.publishSite = async () => {
   if (!user) return toast("Sign in to publish.");
+  if (dirty || writing) return toast("Wait for the studio to finish saving.");
   const data = websiteData(),
     msg = $("#siteStatus");
   if (!data.slug || !data.items.length)
@@ -929,7 +938,7 @@ acts.publishSite = async () => {
       "Customise your page and mark at least one work as Published first.");
   if (
     !confirm(
-      "Publish these works, studio description, location and displayed contact information on the public web? Confirm you have permission to share all images.",
+      "Publish these works, studio description, location, displayed contact information and any enabled booking services on the public web? Confirm you have permission to share all images.",
     )
   )
     return;
@@ -1053,7 +1062,13 @@ setInterval(remind, 60000);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") $("#sidebar")?.classList.remove("open");
 });
-if (params.has("portfolio")) publicSite(params.get("portfolio"));
+if (requestsOnly) {
+  const main = document.createElement("main");
+  main.className = "intake card customer";
+  $(".shell").replaceWith(main);
+  document.body.classList.remove("opening");
+  visitorPanel(main, {}, "");
+} else if (params.has("portfolio")) publicSite(params.get("portfolio"));
 else if (location.hash.startsWith("#portal="))
   openPortal(location.hash.slice(8));
 else if (/^#(gallery|share)=/.test(location.hash)) openShared(location.hash);

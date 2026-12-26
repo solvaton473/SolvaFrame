@@ -1,8 +1,21 @@
-# SolvaFrame v1.0.1
+# SolvaFrame v1.1.0
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
 The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created. Use fictional data for the public demo.
+
+## Accept a first commercial booking
+
+1. [Open booking setup](https://solvaframe.appwrite.network/?setup=bookings) and sign in with a verified account. Each studio chooses whether to accept requests. Existing portfolios stay closed by default.
+2. In **Customise**, choose a page name and a public contact email if desired. Use **Manage work** to mark at least one portfolio item as Published. Only select work cleared for public display.
+3. In **Booking settings**, choose **Open**. Enter up to twelve service names with minutes and XCD prices. Use zero for a custom quote. Explain your deposit, cancellation and delivery terms. Save, wait for the private save indicator, then choose **Publish page**. Share the resulting portfolio URL. Editing service settings pauses intake until you republish. Closing intake stops new submissions without cancelling existing bookings.
+4. Clients sign in, choose a service, supply a date and start time in Grenada time, and agree to share their name, verified email and brief. A person can submit once per studio per date. [My requests](https://solvaframe.appwrite.network/?requests=mine) shows status across portfolios.
+5. Check **Booking inbox** and refresh for updates. Decline or add the request as pending. Use **Review booking** to confirm the time, final XCD price and paperwork. Pending requests do not reserve the slot. Agree any changes directly before confirming. If syncing fails use **Update client status** after saving the workspace.
+6. Review and issue the draft contract and invoice in **Documents**. Share only the intended records through **Client portals**. Send the separate access code yourself. Confirm funds independently before recording a deposit, payment or releasing originals.
+
+Request updates appear inside SolvaFrame. No automatic email or payment processing is enabled. Use one studio editor at a time. Keep private information out of public terms and avoid sensitive details in the request brief.
+
+The booking_requests table is server-only. It has required varchar columns studio (36), requester (36) and payload (4096), and key indexes on studio and requester. Use the existing studio-service function. Run node tests/bookings.mjs for an isolated workflow check.
 
 ## Studio workflow
 

@@ -11,8 +11,29 @@ let revision,
 const note = document.querySelector("[role=note]");
 const home = location.origin + location.pathname;
 const invite = new URLSearchParams(location.search).get("invite");
-const entry = home + (invite ? "?invite=" + encodeURIComponent(invite) : "");
-const callback = entry + (invite ? "&" : "?");
+const portfolioSlug = new URLSearchParams(location.search).get("portfolio");
+const requestsOnly =
+  !portfolioSlug &&
+  new URLSearchParams(location.search).get("requests") === "mine";
+const setupBookings =
+  !invite &&
+  !portfolioSlug &&
+  !requestsOnly &&
+  new URLSearchParams(location.search).get("setup") === "bookings";
+const entry =
+  home +
+  (setupBookings
+    ? "?setup=bookings"
+    : requestsOnly
+      ? "?requests=mine"
+      : portfolioSlug
+        ? "?portfolio=" + encodeURIComponent(portfolioSlug)
+        : invite
+          ? "?invite=" + encodeURIComponent(invite)
+          : "");
+const callback =
+  entry +
+  (invite || portfolioSlug || requestsOnly || setupBookings ? "&" : "?");
 let membership = { plan: "Starter" },
   serviceReady = false;
 const params = new URLSearchParams(location.search);
@@ -482,11 +503,15 @@ async function signout() {
   try {
     localStorage.setItem("sf-signout", crypto.randomUUID());
   } catch {}
-  location.replace(home);
+  location.replace(portfolioSlug || requestsOnly ? entry : home);
 }
 function login() {
   modal(
-    invite ? "Sign in with the invited email" : "Your private studio",
+    portfolioSlug || requestsOnly
+      ? "Sign in for bookings"
+      : invite
+        ? "Sign in with the invited email"
+        : "Your private studio",
     '<button id="google" class="primary" style="width:100%;margin-top:12px">Continue with Google</button><p class="muted" style="text-align:center">or use an email code</p><form id="signin"><div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required></div><button class="primary">Send sign-in code</button></form><p id="error" role="status"></p>',
   );
   $("#google").onclick = () => {
@@ -517,7 +542,7 @@ function login() {
         });
         id = token.userId;
         form.innerHTML =
-          '<div class="field"><label for="otp">Code from your email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" required></div><button class="primary">Open studio</button>';
+          '<div class="field"><label for="otp">Code from your email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" required></div><button class="primary">Continue</button>';
         $("#error").textContent = "Check your inbox for the sign-in code.";
         $("#otp").focus();
       } else {
@@ -559,6 +584,7 @@ async function openStudio() {
     $("#access").textContent = "Sign in";
     $("#access").disabled = false;
     $("#access").onclick = login;
+    if (setupBookings) login();
     if (params.has("failed") || params.has("secret")) {
       login();
       $("#error").textContent =
@@ -652,7 +678,7 @@ async function openStudio() {
       membership.error ||
         "Private studio · Shared items are managed in Client portals and Galleries",
     );
-    go("overview");
+    go(setupBookings ? "website" : "overview");
   } catch (e) {
     statusLine("Unable to open workspace. " + e.message);
     document

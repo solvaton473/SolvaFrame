@@ -487,3 +487,118 @@ body.opening .shell {
   font-size: 14px;
   white-space: nowrap;
 }
+.setup,
+.intake {
+  margin: 26px 0;
+  padding: clamp(18px, 3vw, 36px);
+}
+.intake,
+.enquiry,
+.intake.card p,
+.enquiry.card p,
+.intake.card h2,
+.intake.card h3 {
+  color: #f9f4ec;
+  --gold: #f6c77b;
+}
+.intake {
+  max-width: 840px;
+  background: #15191d;
+  border: 1px solid #6c573e;
+}
+.intake h2 {
+  font:
+    normal clamp(28px, 4vw, 43px) Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 10px 0;
+}
+.packages article {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 22px;
+  border-bottom: 1px solid #ffffff26;
+  align-items: center;
+  padding: 16px 0;
+}
+.packages article strong {
+  color: var(--gold);
+}
+.packages article span {
+  font-size: 13px;
+  color: #c2c7cf;
+}
+.terms {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.intake input:not([type="checkbox"]),
+.intake textarea,
+.intake select {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-top: 6px;
+}
+.intake .agreement {
+  display: flex;
+  gap: 12px;
+  font-size: 14px;
+  align-items: start;
+  line-height: 1.5;
+}
+.intake input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.intake form {
+  border-block: 1px solid #ffffff26;
+  padding-block: 18px;
+  margin: 22px 0;
+}
+.enquiry .actions,
+.setup .actions,
+.intake .actions {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.enquiry {
+  margin: 16px 0;
+}
+.enquiry h3 {
+  margin: 9px 0;
+  font-size: 22px;
+}
+.intake [role="status"] {
+  color: #ffdc9d !important;
+}
+@media (max-width: 590px) {
+  .packages article {
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+  .packages article strong {
+    grid-column: 1/-1;
+  }
+  .intake {
+    padding: 16px;
+  }
+  .intake .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .intake .actions span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+.customer {
+  width: min(94%, 760px);
+  margin: 4vh auto;
+}
+.setup .actions {
+  gap: 10px;
+}
+.enquiry summary {
+  cursor: pointer;
+}
