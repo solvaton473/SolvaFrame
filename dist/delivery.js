@@ -2525,8 +2525,9 @@ function issueInvoice(d) {
   });
 }
 function bookingAutomation(b, choice) {
-  if (!user || !["Confirmed", "Completed"].includes(b.status)) return;
-  for (const type of ["Invoice", "Contract"]) {
+  const early = choice === "Issue accepted quote" && b.quoteId && b.status === "Pending";
+  if (!user || (!early && !["Confirmed", "Completed"].includes(b.status))) return;
+  for (const type of early ? ["Invoice"] : ["Invoice", "Contract"]) {
     const existing = state.documents.find(
       (d) => d.bookingId === b.id && d.type === type && d.status !== "Void",
     );
@@ -2559,8 +2560,12 @@ function bookingAutomation(b, choice) {
       [{ description: service, qty: 1, unit: b.amount }],
     );
     d.bookingId = b.id;
+    if (b.quoteId) {
+      d.quoteId = b.quoteId;
+      d.notes += "\nRequired deposit: " + money(b.depositDue);
+    }
     state.documents.unshift(d);
-    if (type === "Invoice" && choice === "Issue invoice and draft contract")
+    if (type === "Invoice" && (early || choice === "Issue invoice and draft contract"))
       issueInvoice(d);
   }
 }

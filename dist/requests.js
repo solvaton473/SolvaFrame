@@ -189,6 +189,16 @@ function requestSummary(x, studio = false) {
     esc(x.service) +
     "</h3>" +
     pill(x.status) +
+    (x.quote ? '<section class="terms"><h4>Quotation · ' + money(x.amount) +
+      '</h4>Deposit before confirmation ' + money(x.quote.deposit / 100) +
+      '<p>' + esc(x.quote.terms) + '</p>' +
+      (x.quote.acceptedAt ? 'Accepted · ' + esc(x.quote.acceptedAt.slice(0,10)) :
+        x.status === "Reviewing" ? 'Awaiting client acceptance' : 'Closed') +
+      (x.quote.invoiced ? '<p>Received ' + money(x.quote.paid / 100) +
+        ' · Balance ' + money((cents(x.amount) - x.quote.paid) / 100) + '</p>' : '') +
+      (!studio && !x.quote.acceptedAt && x.status === "Reviewing" ?
+        '<p>Accepting does not reserve the time or charge you. Arrange payment directly with the studio.</p><button class="primary" data-accept="' +
+        esc(x.id) + '">Accept quotation</button><p role="status"></p>' : '') + '</section>' : '') +
     "<p>" +
     esc(x.date) +
     " · " +
@@ -297,6 +307,20 @@ async function visitorPanel(host, site, slug) {
           .filter((x) => requestsOnly || x.slug === slug)
           .map((x) => requestSummary(x))
           .join("") || "<p>No requests on this page.</p>";
+      for (const btn of box.querySelectorAll("[data-accept]")) {
+        const item = list.find(x => x.id === btn.dataset.accept);
+        btn.onclick = async () => {
+          if (!confirm("Agree to " + money(item.amount) + " and the displayed deposit terms?")) return;
+          btn.disabled = true;
+          try {
+            await service("acceptBookingQuote", {id:item.id, version:item.quote.version});
+            await history(offset);
+          } catch(e) {
+            btn.nextElementSibling.textContent = e.message;
+            btn.disabled = false;
+          }
+        };
+      }
       pager(box, total, offset, history);
     } catch {
       box.textContent = "Unable to load requests. Refresh to retry.";
@@ -489,6 +513,38 @@ async function loadInbox(offset = 0) {
             true,
           );
         }
+        if (booking.invitation && booking.status === "Pending" && record.status === "Reviewing") {
+          const invoice = bookingInvoice(booking);
+          const current = quoteMatches(record, booking);
+          if (!invoice) add(record.quote ? "Revise quotation" : "Prepare quotation", () => {
+            form("Share quotation in My requests",
+              "<p>" + esc(booking.service) + " · " + esc(booking.date) + " · " + esc(booking.start) +
+              " AST. Saving shares this offer with the client. Revisions require new acceptance.</p>" +
+              field("amount","Total (EC$)","number",booking.amount,req) +
+              field("deposit","Required deposit (EC$, 0 for none)","number",booking.depositDue ?? "",req) +
+              field("terms","Payment and cancellation terms (up to 400 characters)","textarea",booking.depositAgreement || "",req),
+              v => {
+                const amount = cents(v.amount), due = cents(v.deposit), terms = v.terms.trim();
+                if (dirty || writing || bookingInvoice(booking)) throw Error("Finish saving or refresh the inbox.");
+                if (!(amount > 0 && amount <= 100000000 && due >= 0 && due <= amount && terms && terms.length <= 400))
+                  throw Error("Check quotation, deposit and terms.");
+                Object.assign(booking,{amount:amount/100,depositDue:due/100,depositAgreement:terms,
+                  quoteId:crypto.randomUUID(),agreedAt:null,acceptedQuote:null});
+                return () => publishBookingStatus(booking);
+              });
+          },true);
+          if (current && record.quote.acceptedAt && !invoice)
+            add("Issue invoice", async () => {
+              if (dirty || writing || bookingInvoice(booking)) throw Error("Refresh the booking inbox.");
+              if (!confirm("Issue one invoice for " + money(booking.amount) + " against this accepted quotation?")) return;
+              booking.acceptedQuote = booking.quoteId;
+              bookingAutomation(booking,"Issue accepted quote");
+              await save();
+              await publishBookingStatus(booking);
+            },true);
+          if (invoice && balance(invoice)) add("Record deposit or payment",()=>acts.docPay(invoice.id),true);
+        }
+        if (booking.quoteId) add("Sync quotation and payments",()=>publishBookingStatus(booking));
         add("Review booking", () => bookingForm(booking.id), true);
         const c = clientFor(booking.client);
         if (c && matchName(c.email, record.email))
@@ -504,6 +560,14 @@ async function loadInbox(offset = 0) {
 navs.creator.splice(3, 0, ["requests", "Booking inbox"]);
 icons.requests = icons.bookings;
 
+function bookingInvoice(b) {
+  return state.documents.find(d => d.bookingId === b.id && d.type === "Invoice" && d.status !== "Void");
+}
+function quoteMatches(r,b) {
+  return r.quote && r.quote.offerId === b.quoteId && r.quote.terms === b.depositAgreement &&
+    r.quote.deposit === cents(b.depositDue) &&
+    ["date","start","end","amount","service"].every(k => r[k] === b[k]);
+}
 async function publishBookingStatus(x) {
   if (!user || x.source !== "portfolio") return;
   await pending;

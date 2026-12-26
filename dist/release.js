@@ -118,6 +118,8 @@ acts.docPay = (id) => {
         });
         i.status = "Paid";
       }
+      const linked = state.bookings.find(b => b.id === d.bookingId && b.quoteId);
+      if (linked) return () => publishBookingStatus(linked);
     },
   );
 };

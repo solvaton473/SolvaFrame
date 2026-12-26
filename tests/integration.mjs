@@ -46,7 +46,7 @@ globalThis.fetch = async (url, opt) => {
     });
   if (opt.method === "POST" && table.has(body.rowId))
     return Response.json({}, { status: 409 });
-  let row = { ...body.data, $id: body.rowId || id };
+  let row = { ...table.get(id), ...body.data, $id: body.rowId || id };
   table.set(row.$id, row);
   return Response.json(row);
 };
@@ -270,6 +270,56 @@ try {
   await p.evaluate(() => go("website"));
   await p.waitForSelector("#pilotLinks .pill");
   assert.equal(await p.locator("#pilotLinks button").count(), 4);
+  await p.evaluate(()=>go("requests"));
+  await p.getByText("Add to calendar as pending",{exact:true}).click();
+  await p.waitForSelector('#incoming .enquiry:has-text("Reviewing")');
+  await p.evaluate(() => go("requests"));
+  const clickInbox = label => p.locator("#incoming").getByText(label,{exact:true}).first().click();
+  const submit = async () => {
+    await p.click("#record-form button.primary");
+    await p.evaluate(()=>pending);
+  };
+  await clickInbox("Prepare quotation");
+  await p.fill("#f-amount","250.50");
+  await p.fill("#f-deposit","75.25");
+  await p.fill("#f-terms","Test only. Deposit due before confirmation. No funds transferred.");
+  await submit();
+  await p.waitForSelector('#incoming :text("Awaiting client acceptance")');
+  console.log("Quotation shared");
+  await guest.goto(url + "/?requests=mine");
+  const offer = (await p.evaluate(() => service("bookingInbox"))).list[0];
+  const accept = {action:"acceptBookingQuote",id:offer.id,version:offer.quote.version};
+  assert.equal((await execute("guest",accept)).responseStatusCode,403);
+  assert.equal((await execute("third",{...accept,version:"outdated"})).responseStatusCode,403);
+  await guest.click("[data-accept]");
+  await guest.waitForSelector('#sent :text("Accepted ·")');
+  console.log("Accepted by client");
+  await p.evaluate(()=>loadInbox());
+  await clickInbox("Issue invoice");
+  await p.waitForSelector('#incoming :text("Balance EC$250.50")');
+  await clickInbox("Review booking");
+  await p.selectOption("#f-status","Confirmed");
+  await p.check('#record-form [name=agreed]');
+  await submit();
+  assert.equal(await p.evaluate(()=>state.bookings.find(x=>x.quoteId).status),"Pending");
+  await p.click('#record-form [data-act=close]');
+  await clickInbox("Record deposit or payment");
+  await p.fill("#f-amount","75.25");
+  await p.selectOption("#f-method","Other");
+  await p.fill("#f-reference","TEST-ONLY-NO-FUNDS");
+  await submit();
+  await p.waitForSelector('#incoming :text("Balance EC$175.25")');
+  console.log("Partial payment recorded");
+  await clickInbox("Review booking");
+  await p.selectOption("#f-status","Confirmed");
+  await p.check('#record-form [name=agreed]');
+  await submit();
+  await p.waitForSelector('#incoming .enquiry:has-text("Confirmed")');
+  await guest.reload();
+  await guest.waitForSelector('#sent .enquiry:has-text("Confirmed")');
+  assert.ok((await guest.textContent("#sent")).includes("Balance EC$175.25"));
+  assert.equal(await p.evaluate(()=>state.documents.filter(d=>d.bookingId && d.type==="Invoice").length),1);
+  console.log("Client confirmation and invoice passed");
   console.log("Invitation privacy, redemption and owner view passed");
 
   await p.evaluate(async () => {
@@ -338,7 +388,7 @@ try {
   await fresh.fill("input[name=pass]", "test backup test example");
   await fresh.click("#backupForm button");
   await fresh.waitForSelector("#backupForm", { state: "hidden" });
-  assert.equal(await fresh.evaluate(() => state.documents.length), 3);
+  assert.equal(await fresh.evaluate(() => state.documents.length), 5);
   assert.equal(await fresh.evaluate(() => !!state.clients[0].portal), false);
   assert.equal(await fresh.evaluate(() => state.galleries[0].links.length), 0);
   assert.equal(errors.length, 0);

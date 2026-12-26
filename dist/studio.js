@@ -1703,6 +1703,17 @@ bookingForm = function (id, creatorId, selectedDate) {
         throw Error("Set the agreed session price before confirming.");
       if (b?.invitation) {
         x.depositAgreement = d.depositAgreement.trim();
+        if (b.quoteId) {
+          if (["date","start","end","service","amount","depositAgreement"].some(k => b[k] !== x[k]))
+            throw Error("Revise pricing and terms in Booking inbox. Use a new request for a different session.");
+          if (["Confirmed","Completed"].includes(status)) {
+            const invoice = bookingInvoice(b);
+            if (!invoice || b.acceptedQuote !== b.quoteId || invoice.quoteId !== b.quoteId ||
+                cents(collected(invoice)) < cents(b.depositDue))
+              throw Error("Check client acceptance, issue the invoice and record the required deposit in Booking inbox first.");
+          }
+          Object.assign(x,{quoteId:b.quoteId,depositDue:b.depositDue});
+        }
         if (["Confirmed", "Completed"].includes(status)) {
           if (
             !Number.isFinite(x.amount) ||

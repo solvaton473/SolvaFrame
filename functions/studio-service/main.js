@@ -201,6 +201,19 @@ export default async function ({ req, res }) {
       });
       return send({ id, status: payload.status });
     }
+    // Store acceptance separately so a late client response cannot overwrite a revised quote.
+    const acceptanceId = (id, version) => key("q", id + "/" + version);
+    if (a === "acceptBookingQuote") {
+      check(/^b[0-9a-f]{32}$/.test(b.id));
+      const row = await call(requests + "/" + b.id);
+      check(row && row.requester === uid);
+      const record = JSON.parse(row.payload);
+      check(record.status === "Reviewing" && record.quote &&
+        record.quote.version === b.version, "Refresh and review the current quotation.");
+      const id = acceptanceId(row.$id, b.version);
+      if (!(await get(id))) await write(id, { requester: uid, acceptedAt: now });
+      return send({ accepted: true });
+    }
     if (["bookingInbox", "bookingSent"].includes(a)) {
       const attr = a === "bookingInbox" ? "studio" : "requester",
         qs = new URLSearchParams();
@@ -215,9 +228,16 @@ export default async function ({ req, res }) {
         qs.append("queries[]", JSON.stringify(q));
       const result = await call(requests + "?" + qs);
       return send({
-        list: result.rows
+        list: await Promise.all(result.rows
           .filter((x) => x[attr] === uid)
-          .map((x) => ({ ...JSON.parse(x.payload), id: x.$id })),
+          .map(async (x) => {
+            const item = { ...JSON.parse(x.payload), id: x.$id };
+            if (item.quote && !item.quote.acceptedAt && item.status === "Reviewing") {
+              const reply = await get(acceptanceId(x.$id, item.quote.version));
+              if (reply?.requester === x.requester) item.quote.acceptedAt = reply.acceptedAt;
+            }
+            return item;
+          })),
         total: result.total,
       });
     }
@@ -238,7 +258,8 @@ export default async function ({ req, res }) {
           "/tablesdb/solvaframe/tables/workspaces/rows/" + uid,
         );
         check(ws?.$permissions.includes('update("user:' + uid + '")'));
-        const booking = JSON.parse(ws.payload).bookings.find(
+        const workspace = JSON.parse(ws.payload);
+        const booking = workspace.bookings.find(
           (x) => x.id === b.id,
         );
         check(
@@ -246,6 +267,32 @@ export default async function ({ req, res }) {
             booking.status ===
               (b.status === "Reviewing" ? "Pending" : b.status),
         );
+        if (record.invitation && (booking.quoteId || record.quote)) {
+          const terms = booking.depositAgreement?.trim();
+          const total = Math.round(booking.amount * 100);
+          const deposit = Math.round(booking.depositDue * 100);
+          check(typeof booking.quoteId === "string" && booking.quoteId.length <= 40 &&
+            Number.isSafeInteger(total) && total > 0 && total <= 100000000 &&
+            Number.isSafeInteger(deposit) && deposit >= 0 && deposit <= total &&
+            terms && terms.length <= 400 && booking.service.length <= 150);
+          const version = digest(JSON.stringify([booking.quoteId, booking.date,
+            booking.start, booking.end, booking.service, total, deposit, terms]));
+          const reply = await get(acceptanceId(row.$id, version));
+          const acceptedAt = reply?.requester === row.requester ? reply.acceptedAt : null;
+          const invoices = (workspace.workspaces.studio.documents || []).filter(d =>
+            d.bookingId === b.id && d.type === "Invoice" && ["Issued","Paid"].includes(d.status));
+          check(invoices.length <= 1);
+          const invoice = invoices[0];
+          if (invoice) check(acceptedAt && invoice.quoteId === booking.quoteId &&
+            invoice.amount === booking.amount && invoice.client === booking.client);
+          const paid = invoice ? (invoice.payments || []).reduce((sum,p) =>
+            sum + Math.round(p.amount * 100), 0) : 0;
+          check(Number.isSafeInteger(paid) && paid >= 0 && paid <= total);
+          if (b.status !== "Reviewing") check(acceptedAt && paid >= deposit,
+            "Client acceptance and the agreed deposit are required.");
+          for (const k of ["date","start","end","service","amount"]) record[k] = booking[k];
+          record.quote = { offerId: booking.quoteId, version, terms, deposit, paid, acceptedAt, invoiced: !!invoice };
+        }
         if (b.status !== "Reviewing") {
           if (record.invitation)
             check(
@@ -265,6 +312,7 @@ export default async function ({ req, res }) {
       }
       record.status = b.status;
       record.updated = now;
+      check(JSON.stringify(record).length <= 4096, "Shorten your quote terms and retry.");
       await call(requests + "/" + b.id, "PATCH", {
         data: { payload: JSON.stringify(record) },
       });

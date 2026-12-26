@@ -1,4 +1,4 @@
-# SolvaFrame v1.1.1
+# SolvaFrame v1.1.2
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -39,3 +39,7 @@ Serve dist on localhost port 8183. Run tests/integration.mjs with playwright-cor
 Pilot studios see five single-use messages in their private booking setup. Each message carries a private link. Send each to one intended recipient and avoid public channels. Anyone who receives the link can use it after signing in. A submitted request consumes that invitation even if the studio declines it. A copied link remains valid until used or the studio pauses intake. The invitation panel tracks submissions, not message delivery.
 
 The client requests a time, then the studio reviews scope and prepares a quote. Set the agreed amount and record the deposit agreement before confirmation. No automatic charges, deposits or emails are sent. Keep backups private because they can contain unused invitation links.
+
+### Quotation and manual deposit
+
+Add the request as pending, then use Prepare quotation in Booking inbox. The client opens My requests, reviews the session and accepts the quoted total, required deposit and terms. Refresh the inbox after acceptance. Issue the invoice and record funds received externally, using a unique receipt reference. Review booking and confirm after the required deposit is met. The same invoice carries forward. Use Sync quotation and payments to retry a failed status update. Revised quotations require new acceptance. Existing offline agreements can still be recorded directly before any in-app quotation is shared.
