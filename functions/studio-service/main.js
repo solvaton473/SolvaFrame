@@ -56,10 +56,13 @@ export default async function ({ req, res }) {
         u.emailVerification,
       "Verify your email before continuing",
     );
-    const admin = email === process.env.SF_ADMIN_EMAIL;
+    const admin =
+      !!process.env.SF_ADMIN_EMAIL &&
+      email === process.env.SF_ADMIN_EMAIL.trim().toLowerCase();
     const b = req.bodyJson || {},
       a = b.action,
       now = new Date().toISOString();
+    check(typeof a === "string");
     const pid = key("p", uid);
     if (a === "account" || a === "request") {
       const old = await get(pid),
@@ -128,6 +131,8 @@ export default async function ({ req, res }) {
       check(!p || (!p.revoked && p.owner === uid && p.email === b.email));
       check(
         typeof b.email === "string" &&
+          b.email.length <= 254 &&
+          b.email === b.email.toLowerCase() &&
           /^[^@\s]+@[^@\s]+$/.test(b.email) &&
           typeof b.payload === "string" &&
           b.payload.length <= 810000,
@@ -140,13 +145,22 @@ export default async function ({ req, res }) {
               /^[a-f0-9]{64}$/.test(x.hash) &&
               ["Contract", "Quote", "Proof", "Booking"].includes(x.kind) &&
               Number.isSafeInteger(x.count) &&
-              x.count >= 0,
+              x.count >= 0 &&
+              x.count <= 10000 &&
+              (x.kind === "Proof" || x.count === 0) &&
+              (x.expires === undefined ||
+                (Number.isSafeInteger(x.expires) && x.expires >= 0)),
           ),
       );
       const record = {
         owner: uid,
         email: b.email,
-        items: b.items,
+        items: b.items.map(({ hash, kind, count, expires = 0 }) => ({
+          hash,
+          kind,
+          count,
+          expires,
+        })),
         payload: b.payload,
         time: now,
       };
@@ -199,6 +213,10 @@ export default async function ({ req, res }) {
       Booking: ["Confirm", "Request reschedule"],
     };
     check(choices[item.kind].includes(b.decision));
+    check(
+      typeof b.note === "undefined" ||
+        (typeof b.note === "string" && b.note.length <= 1000),
+    );
     const picks = b.picks || [];
     check(
       Array.isArray(picks) &&

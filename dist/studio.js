@@ -973,7 +973,9 @@ async function imageData(file) {
   if (!file || !file.size) return "";
   if (file.size > 1500000)
     throw Error("Please use an image smaller than 1.5 MB for the workspace.");
-  if (!file.type.startsWith("image/")) throw Error("Select an image file.");
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
+    throw Error("Select a JPEG, PNG or WebP image.");
+  await validateMedia(file);
   return await new Promise((res, rej) => {
     let r = new FileReader();
     r.onload = () => res(r.result);
@@ -2179,7 +2181,7 @@ function galleryView(id) {
 async function renderMedia(g, m) {
   let box = document.getElementById("media-" + m.id);
   try {
-    let file = await mediaRead(m.id);
+    let file = await readOriginalPart(m, m.id);
     if (!file) throw Error("File unavailable");
     let proof = role === "client" && g.status !== "Ready";
     let blob =

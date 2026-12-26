@@ -16,6 +16,15 @@ const callback = entry + (invite ? "&" : "?");
 let membership = { plan: "Starter" },
   serviceReady = false;
 const params = new URLSearchParams(location.search);
+addEventListener("pageshow", (e) => {
+  if (e.persisted && user) location.reload();
+});
+addEventListener("storage", (e) => {
+  if (e.key === "sf-signout" && e.newValue && user && !dirty && !writing) {
+    sessionStorage.removeItem(sessionKey);
+    location.replace(home);
+  }
+});
 if (params.has("failed")) sessionStorage.removeItem("sf-nonce");
 if (params.has("secret") || params.has("failed"))
   history.replaceState(null, "", entry);
@@ -37,7 +46,7 @@ async function api(path, method = "GET", data, extra = {}, binary = false) {
     body,
     method,
     credentials: "include",
-    signal: AbortSignal.timeout(method === "GET" ? 30000 : 180000),
+    signal: AbortSignal.timeout(method === "GET" && !binary ? 30000 : 180000),
     cache: "no-store",
     referrerPolicy: "no-referrer",
   });
@@ -76,6 +85,11 @@ function sync() {
     .then(async () => {
       const path = rows + "/" + user.$id;
       const current = await api(path);
+      if (
+        !acl().every((p) => current.$permissions.includes(p)) ||
+        current.$permissions.length !== acl().length
+      )
+        throw Error("Private permissions changed. Reload the studio.");
       if (current.$updatedAt !== revision)
         throw Error(
           "Workspace changed elsewhere. Copy your changes before reloading.",
@@ -108,7 +122,45 @@ addEventListener("beforeunload", (e) => {
 // Gallery batches use decimal GB. Keep the storage budget aligned with the Appwrite plan.
 const BATCH_BYTES = 20_000_000_000,
   MAX_BYTES = 2_000_000_000,
-  PART_BYTES = 50_000_000;
+  PART_BYTES = 50_000_000, // Legacy objects remain readable.
+  ORIGINAL_BYTES = 16_000_000;
+async function partDigest(blob) {
+  const bytes = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()),
+  );
+  return Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
+}
+async function readOriginalPart(m, id) {
+  const i = mediaParts(m).indexOf(id);
+  if (i < 0) throw Error("Missing part");
+  const part = await mediaRead(id),
+    unit = m.partSize || PART_BYTES;
+  const size = m.parts ? Math.min(unit, m.size - i * unit) : m.size;
+  if (
+    !part ||
+    part.size !== size ||
+    (m.digests && (await partDigest(part)) !== m.digests[i])
+  )
+    throw Error(
+      "Original did not pass verification. Retry or use your backup.",
+    );
+  return part;
+}
+async function validateMedia(f) {
+  const bytes = new Uint8Array(await f.slice(0, 16).arrayBuffer());
+  const at = (n, ...v) => v.every((x, i) => bytes[n + i] === x);
+  const ok = {
+    "image/jpeg": /\.jpe?g$/i.test(f.name) && at(0, 255, 216, 255),
+    "image/png":
+      /\.png$/i.test(f.name) && at(0, 137, 80, 78, 71, 13, 10, 26, 10),
+    "image/webp":
+      /\.webp$/i.test(f.name) && at(0, 82, 73, 70, 70) && at(8, 87, 69, 66, 80),
+    "video/webm": /\.webm$/i.test(f.name) && at(0, 26, 69, 223, 163),
+    "video/mp4": /\.mp4$/i.test(f.name) && at(4, 102, 116, 121, 112),
+  };
+  if (!Object.hasOwn(ok, f.type) || !ok[f.type])
+    throw Error("The file header, type and extension must match.");
+}
 const byteLabel = (n) =>
   n >= 1e9
     ? (n / 1e9).toFixed(2) + " GB"
@@ -137,7 +189,9 @@ function checkBatch(list, used, capacity) {
   return total;
 }
 async function storeOriginal(f, report, stopped) {
+  await validateMedia(f);
   const parts = [],
+    digests = [],
     id = crypto.randomUUID();
   try {
     if (!user) {
@@ -145,12 +199,13 @@ async function storeOriginal(f, report, stopped) {
       parts.push(id);
       report(f.size);
     } else
-      for (let pos = 0; pos < f.size; pos += PART_BYTES) {
+      for (let pos = 0; pos < f.size; pos += ORIGINAL_BYTES) {
         if (stopped()) throw Error("Upload stopped.");
         const key = pos === 0 ? id : crypto.randomUUID();
-        const piece = new File([f.slice(pos, pos + PART_BYTES)], f.name, {
+        const piece = new File([f.slice(pos, pos + ORIGINAL_BYTES)], f.name, {
           type: f.type,
         });
+        digests.push(await partDigest(piece));
         await upload(key, piece, (n) => report(pos + n), stopped);
         parts.push(key);
       }
@@ -161,6 +216,7 @@ async function storeOriginal(f, report, stopped) {
       type: f.type,
       size: f.size,
       favorite: false,
+      ...(user ? { digests, partSize: ORIGINAL_BYTES } : {}),
       ...(parts.length > 1 ? { parts } : {}),
     };
   } catch (err) {
@@ -180,11 +236,12 @@ async function storeOriginal(f, report, stopped) {
 }
 async function downloadOriginal(m) {
   if (!m.parts) {
-    const b = await mediaRead(m.id);
+    const b = await readOriginalPart(m, m.id);
     if (!b) throw Error("Original unavailable");
     return download(m.name, b);
   }
-  const streaming = typeof window.showSaveFilePicker === "function";
+  const streaming =
+    m.size > 150000000 && typeof window.showSaveFilePicker === "function";
   if (!streaming && m.size > 500_000_000)
     throw Error(
       "Open in desktop Chrome or Edge to save large files directly to disk.",
@@ -199,8 +256,8 @@ async function downloadOriginal(m) {
         await window.showSaveFilePicker({ suggestedName: m.name })
       ).createWritable();
     for (const key of m.parts) {
-      const data = await mediaRead(key);
-      if (data.size !== Math.min(PART_BYTES, m.size - bytes))
+      const data = await readOriginalPart(m, key);
+      if (data.size !== Math.min(m.partSize || PART_BYTES, m.size - bytes))
         throw Error("Incomplete download. Please retry.");
       if (target) await target.write(data);
       else blobs.push(data);
@@ -422,6 +479,9 @@ async function signout() {
     if (e.code !== 401) return toast("Sign out failed. Please retry.");
   }
   sessionStorage.removeItem(sessionKey);
+  try {
+    localStorage.setItem("sf-signout", crypto.randomUUID());
+  } catch {}
   location.replace(home);
 }
 function login() {
@@ -506,6 +566,19 @@ async function openStudio() {
     } else if (e.code !== 401) toast("Could not reach Appwrite. Please retry.");
     return;
   }
+  if (!account.emailVerification) {
+    user = account;
+    statusLine(
+      "Verify your email before opening private data. Sign out and use an email code.",
+    );
+    $("#access").disabled = false;
+    $("#access").textContent = "Sign out";
+    $("#access").onclick = signout;
+    document
+      .querySelectorAll("#content,#workspace,#nav,#reset,.role,#alerts")
+      .forEach((el) => el.remove());
+    return;
+  }
   user = account;
   if (invite) {
     await openPortal(invite, true);
@@ -553,7 +626,7 @@ async function openStudio() {
       });
     }
     if (
-      !row.$permissions.includes(acl()[0]) ||
+      !acl().every((p) => row.$permissions.includes(p)) ||
       row.$permissions.some((p) => !acl().includes(p))
     )
       throw Error("Check workspace permissions.");
@@ -675,7 +748,7 @@ async function videoProof(m) {
       "Video proofs require a supported browser and videos up to 500 MB. No original was shared.",
     );
   const pieces = [];
-  for (const id of mediaParts(m)) pieces.push(await mediaRead(id));
+  for (const id of mediaParts(m)) pieces.push(await readOriginalPart(m, id));
   const video = document.createElement("video"),
     url = URL.createObjectURL(new Blob(pieces, { type: m.type }));
   video.muted = true;
@@ -776,7 +849,8 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
         if (m.type.startsWith("video/")) proof = await videoProof(m);
         else {
           const parts = [];
-          for (const id of mediaParts(m)) parts.push(await mediaRead(id));
+          for (const id of mediaParts(m))
+            parts.push(await readOriginalPart(m, id));
           proof = await proofImage(
             new Blob(parts, { type: m.type }),
             (state.studio.watermark || "SOLVAFRAME") + " • PROOF",
@@ -787,7 +861,7 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
         type = proof.type;
       } else {
         for (const id of mediaParts(m)) {
-          const blob = await mediaRead(id);
+          const blob = await readOriginalPart(m, id);
           size += blob.size;
           for (let i = 0; i < blob.size; i += 25000000)
             chunks.push(await putCopy(blob.slice(i, i + 25000000), content, s));
@@ -800,12 +874,13 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
         mode !== "view" &&
         m.type.startsWith("image/") &&
         m.size > 2000000 &&
+        !m.parts &&
         m.size <= PART_BYTES &&
         typeof createImageBitmap === "function"
       ) {
         let bitmap;
         try {
-          bitmap = await createImageBitmap(await mediaRead(m.id));
+          bitmap = await createImageBitmap(await readOriginalPart(m, m.id));
           const ratio = Math.min(
             1,
             1440 / Math.max(bitmap.width, bitmap.height),

@@ -1,4 +1,4 @@
-// Studio release 1.0.0
+// Studio release 1.0.1
 const validAddress = (v) => {
   try {
     return !!oneAddress(v || "");
@@ -476,9 +476,10 @@ views.storage = () => {
       )
       .join("") +
     "</div>" +
-    '<div class="card"><h2>Backups</h2><p>Download an encrypted copy of workspace records, including private link codes. Keep the passphrase separately. Check your backup here and store original photos and videos separately.</p><div class="actions">' +
+    '<div class="card"><h2>Backups</h2><p>Download an encrypted copy of workspace records, including private link codes. Keep the passphrase separately. Restore only your own trusted backup to an empty studio. Keep original media separately. Linked originals must still be available. Shared links are not restored.</p><div class="actions">' +
     button("Back up records", "backup") +
     button("Check backup", "checkBackup") +
+    (user ? button("Restore records", "restoreBackup") : "") +
     button("Export original media", "originals") +
     '</div><p id="backupStatus" role="status"></p></div>' +
     '<div class="card"><h2>Proof watermark</h2><p>' +
@@ -576,15 +577,123 @@ async function backupKey(pass, salt) {
     ["encrypt", "decrypt"],
   );
 }
-function backupForm(read) {
+function emptyStudio(d) {
+  const w = d.workspaces?.studio;
+  return (
+    d.activeStudio === "studio" &&
+    Object.keys(d.workspaces).length === 1 &&
+    w &&
+    !w.studio.site &&
+    !w.studio.watermark &&
+    !w.studio.publishedURL &&
+    !Object.keys(w.history || {}).length &&
+    [
+      ...privateKeys.map((k) => w[k]),
+      d.bookings,
+      d.jobs,
+      d.orders,
+      d.products,
+      d.cart,
+      d.collaborations,
+    ].every((a) => Array.isArray(a) && a.length === 0)
+  );
+}
+async function recover(b, msg) {
+  if (!user || !serviceReady || dirty || writing || !emptyStudio(db)) {
+    msg.textContent =
+      "Restore requires an empty, verified studio with no pending changes.";
+    return;
+  }
+  const restored = b.workspace,
+    w = restored.workspaces.studio;
+  if (
+    restored.activeStudio !== "studio" ||
+    Object.keys(restored.workspaces).length !== 1 ||
+    typeof w.studio.name !== "string" ||
+    restored.creators.length !== 1 ||
+    restored.creators[0].id !== "studio" ||
+    ![
+      ...privateKeys.map((k) => w[k]),
+      restored.bookings,
+      restored.jobs,
+      restored.orders,
+      restored.products,
+    ].every(Array.isArray)
+  )
+    throw Error();
+  // Never recreate a revoked portal, grant access, or republish from a recovery file.
+  for (const c of w.clients) delete c.portal;
+  delete w.studio.publishedURL;
+  for (const g of w.galleries) {
+    delete g.link;
+    g.links = [];
+    g.shared = false;
+    for (const m of galleryMedia(g)) {
+      for (const id of mediaParts(m)) {
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(id)) throw Error();
+        const meta = await api(files + "/" + id);
+        if (
+          !acl().every((p) => meta.$permissions.includes(p)) ||
+          meta.$permissions.length !== 3
+        )
+          throw Error();
+        await readOriginalPart(m, id);
+      }
+    }
+  }
+  if (
+    !confirm(
+      "Restore " +
+        w.clients.length +
+        " clients, " +
+        restored.bookings.length +
+        " bookings and " +
+        w.documents.length +
+        " documents into this empty studio? Old links will not be republished.",
+    )
+  )
+    return;
+  const current = await api(rows + "/" + user.$id);
+  if (
+    current.$updatedAt !== revision ||
+    dirty ||
+    writing ||
+    !emptyStudio(db) ||
+    !emptyStudio(JSON.parse(current.payload))
+  )
+    throw Error();
+  if (
+    !confirm(
+      "The recovery will replace the studio profile, including its name and contact details. Continue?",
+    )
+  )
+    return;
+  const before = db;
+  db = restored;
+  await sync();
+  if (dirty) {
+    db = before;
+    msg.textContent =
+      "Restore could not be confirmed. Reload and check the studio before retrying.";
+    return;
+  }
+  close();
+  render();
+  toast("Recovered private records. Review galleries before sharing.");
+}
+function backupForm(read, restore = false) {
   modal(
-    read ? "Check backup" : "Back up workspace",
+    restore
+      ? "Restore private records"
+      : read
+        ? "Check backup"
+        : "Back up workspace",
     '<form id="backupForm">' +
       (read
         ? '<input type="file" name="copy" required>'
         : "<p>Losing the passphrase makes this backup unreadable.</p>") +
       '<label>Backup passphrase<input type="password" name="pass" required minlength="14" autocomplete="off"></label><button class="primary">' +
-      (read ? "Verify" : "Download") +
+      (restore ? "Review recovery" : read ? "Verify" : "Download") +
       '</button><p role="status"></p></form>',
   );
   $("#backupForm").onsubmit = async (e) => {
@@ -594,6 +703,8 @@ function backupForm(read) {
       msg = f.querySelector("[role=status]");
     f.querySelector("button").disabled = true;
     try {
+      if (read && (!v.get("copy")?.size || v.get("copy").size > 24000000))
+        throw Error();
       const blob = v.get("copy"),
         salt = read
           ? new Uint8Array(await blob.slice(0, 16).arrayBuffer())
@@ -607,6 +718,7 @@ function backupForm(read) {
         );
         if (!b.workspace?.workspaces || b.owner !== (user?.$id || "demo"))
           throw Error();
+        if (restore) return await recover(b, msg);
         msg.textContent =
           "Verified backup from " +
           b.date +
@@ -626,7 +738,8 @@ function backupForm(read) {
         close();
       }
     } catch {
-      msg.textContent = "Could not verify the backup, account or passphrase.";
+      msg.textContent =
+        "Could not verify the backup, account, passphrase or linked originals. No recovery confirmed.";
     } finally {
       f.querySelector("button").disabled = false;
     }
@@ -634,7 +747,13 @@ function backupForm(read) {
 }
 acts.backup = () => backupForm(false);
 acts.checkBackup = () => backupForm(true);
+acts.restoreBackup = () => backupForm(true, true);
 acts.originals = async () => {
+  const originals = new Map(
+    state.galleries.flatMap((g) =>
+      galleryMedia(g).flatMap((m) => mediaParts(m).map((id) => [id, m])),
+    ),
+  );
   const list = state.galleries.flatMap((g) =>
     galleryMedia(g).map((m) => ({
       name: g.title + "-" + m.name,
@@ -662,7 +781,8 @@ acts.originals = async () => {
       ).createWritable();
     await galleryZip(
       list,
-      async (id) => (await mediaRead(id)).arrayBuffer(),
+      async (id) =>
+        (await readOriginalPart(originals.get(id), id)).arrayBuffer(),
       (buf) => (sink ? sink.write(buf) : out.push(buf)),
       (i, n) =>
         (status.textContent = i + " / " + list.length + " · " + byteLabel(n)),
@@ -681,7 +801,10 @@ const websiteData = () => ({
   name: state.studio.name,
   bio: state.studio.bio,
   location: state.studio.location,
-  ...state.studio.site,
+  slug: state.studio.site?.slug,
+  tagline: state.studio.site?.tagline,
+  theme: state.studio.site?.theme,
+  contact: state.studio.site?.contact,
   items: state.portfolio
     .filter((p) => p.published)
     .map(({ title, description, image }) => ({ title, description, image })),
@@ -810,8 +933,26 @@ acts.publishSite = async () => {
     )
   )
     return;
-  const record = { payload: JSON.stringify(data) };
   try {
+    // Generate metadata-free public previews without changing private source images.
+    for (const item of data.items) {
+      if (!item.image) continue;
+      if (!/^data:image\/(jpeg|png|webp);base64,/i.test(item.image))
+        throw Error("Choose JPEG, PNG or WebP previews.");
+      const img = new Image();
+      img.src = item.image;
+      await img.decode();
+      const scale = Math.min(
+        1,
+        1920 / Math.max(img.naturalWidth, img.naturalHeight),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      item.image = canvas.toDataURL("image/webp", 0.9);
+    }
+    const record = { payload: JSON.stringify(data) };
     try {
       await api(showcasePath, "POST", {
         rowId: data.slug,
