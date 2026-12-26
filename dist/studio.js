@@ -549,7 +549,7 @@ function render() {
   $("#crumb").textContent = nav.find((n) => n[0] === page)?.[1] || "Overview";
   $("#role").value = role;
   $("#content").innerHTML = views[page]();
-  if(page==="galleries")bindGalleryTiles();
+  if(page==="galleries"||page==="portfolio")bindGalleryTiles();
   if(typeof previewCards==="function")previewCards();
 }
 const views = {
@@ -626,20 +626,9 @@ const views = {
       button(state.portfolio.length?"＋ Add work":"＋ Create portfolio", "newPortfolio", "", "primary") + button("Design portfolio", "designSite") + button("Portfolio website","go","website"),
     ) +
     filters(["Published", "Draft"]) +
-    `<div class="grid three">${
-      state.portfolio
-        .filter(
-          (p) =>
-            matches(p) &&
-            (filter === "All" ||
-              (p.published ? "Published" : "Draft") === filter),
-        )
-        .map(
-          (p) =>
-            `<div class="card media-card">${cover(p.kind, p.kind, p.image)}<div class="media-body"><h3>${esc(p.title)}</h3><p class="muted">${esc(p.description)}</p>${pill(p.published ? "Published" : "Draft")}<div class="actions">${button(p.published ? "Unpublish" : "Publish", "togglePortfolio", p.id, "small")}${button("Edit","editWork",p.id,"small")}${state.portfolio.indexOf(p)>0?button("Move earlier","earlierWork",p.id,"small"):""}${state.portfolio.indexOf(p)<state.portfolio.length-1?button("Move later","laterWork",p.id,"small"):""}${button("Delete", "deletePortfolio", p.id, "small danger")}</div></div></div>`,
-        )
-        .join("") || empty("No portfolio items")
-    }</div>`,
+    `<div class="galleryShelf">${state.portfolio
+      .filter(p=>matches(p)&&(filter==="All"||(p.published?"Published":"Draft")===filter))
+      .map(p=>collectionTile(p,true)).join("")||empty("No portfolio items")}</div>`,
   bookings: () => {
     const items = state.bookings.filter(
       (b) =>
@@ -2131,26 +2120,31 @@ function galleryForm(id) {
     Object.assign(g,d);
   });
 }
-function galleryTile(g){
-  const id=esc(g.id),name=esc(g.title);
-  const fromMedia=(g.coverId||!g.image)&&g.media?.some(m=>m.type.startsWith("image/"));
-  const actions=button("Open gallery","viewGallery",g.id,"primary")+
-    (role==="creator"?button(hasLinks(g)?"Manage links":"Share link","linkPanel",g.id)+
-      button("Customize display","galleryDisplay",g.id)+button("Edit","editGallery",g.id):"");
-  return `<article class="galleryTile">
-    <div class="cover ${esc(g.kind)}" ${fromMedia?'data-gallery-cover="'+id+'"':""}>${!fromMedia&&g.image?'<img loading="lazy" alt="" src="'+esc(g.image)+'">':""}</div>
-    <h3><button type="button" class="tileTitle" aria-expanded="false" aria-controls="galleryMenu-${id}">${name}</button></h3>
-    <div id="galleryMenu-${id}" class="tileMenu" role="group" aria-label="Options for ${name}" hidden>${actions}</div>
+function collectionTile(item,portfolio=false){
+  const id=esc(item.id),name=esc(item.title),menuId=(portfolio?"portfolioMenu-":"galleryMenu-")+id;
+  const fromMedia=!portfolio&&(item.coverId||!item.image)&&item.media?.some(m=>m.type.startsWith("image/"));
+  const index=portfolio?state.portfolio.indexOf(item):-1;
+  const actions=portfolio?
+    button("Edit","editWork",item.id,"primary")+
+    button(item.published?"Unpublish":"Publish","togglePortfolio",item.id)+
+    (index>0?button("Move earlier","earlierWork",item.id):"")+
+    (index<state.portfolio.length-1?button("Move later","laterWork",item.id):"")+
+    button("Delete","deletePortfolio",item.id,"danger"):
+    button(role==="creator"?"Manage gallery":"Review gallery","viewGallery",item.id,"primary")+
+    (role==="creator"?button(hasLinks(item)?"Manage links":"Share link","linkPanel",item.id)+
+      button("Customize display","galleryDisplay",item.id)+button("Edit","editGallery",item.id):"");
+  return `<article class="galleryTile${portfolio?" portfolioTile media-card":""}">
+    <button type="button" class="tilePreview" data-item="${id}" aria-label="Preview ${name}" aria-haspopup="dialog">
+      <span class="cover ${esc(item.kind)}" ${fromMedia?'data-gallery-cover="'+id+'"':""}>${!fromMedia&&item.image?'<img loading="lazy" alt="" src="'+esc(item.image)+'">':""}</span>
+      <span class="tileTitle">${name}</span>
+    </button>
+    <div id="${menuId}" class="tileMenu" role="group" aria-label="Options for ${name}" hidden>${actions}</div>
   </article>`;
 }
 function bindGalleryTiles(){
   for(const tile of document.querySelectorAll("#content .galleryTile")){
-    const title=tile.querySelector(".tileTitle"),menu=tile.querySelector(".tileMenu");
-    function reveal(open){
-      menu.hidden=!open;
-      title.setAttribute("aria-expanded",String(open));
-    }
-    let touch=false;
+    const trigger=tile.querySelector(".tilePreview"),menu=tile.querySelector(".tileMenu");
+    function reveal(open){menu.hidden=!open}
     tile.onpointerenter=e=>{if(e.pointerType==="mouse")reveal(true)};
     tile.onpointerleave=e=>{
       if(e.pointerType==="mouse"&&!tile.querySelector(":focus-visible"))reveal(false);
@@ -2158,30 +2152,21 @@ function bindGalleryTiles(){
     tile.addEventListener("focusin",e=>{if(e.target.matches(":focus-visible"))reveal(true)});
     tile.addEventListener("focusout",e=>{if(!tile.contains(e.relatedTarget))reveal(false)});
     tile.onkeydown=e=>{
-      if(e.key==="Escape"){title.focus({preventScroll:true});reveal(false)}
+      if(e.key==="Escape"){trigger.focus({preventScroll:true});reveal(false)}
     };
-    title.onpointerdown=e=>{touch=e.pointerType!=="mouse"};
-    title.onclick=e=>{
-      if(e.detail&&(touch||matchMedia("(hover:none)").matches))reveal(menu.hidden);
-      else menu.querySelector('[data-act="viewGallery"]').click();
+    trigger.onclick=()=>{
+      reveal(false);
+      openCollectionPreview(trigger.dataset.item,tile.classList.contains("portfolioTile"),menu);
     };
     menu.onclick=e=>{if(e.target.closest("button"))reveal(false)};
   }
 }
-document.addEventListener("pointerdown",e=>{
-  for(const menu of document.querySelectorAll(".galleryTile .tileMenu:not([hidden])")){
-    if(!menu.parentElement.contains(e.target)){
-      menu.hidden=true;
-      menu.parentElement.querySelector(".tileTitle").setAttribute("aria-expanded","false");
-    }
-  }
-});
 views.galleries = () => {
   const galleries=state.galleries.filter(g=>galleryAccess(g)&&matches(g));
   return heading(role==="creator"?"Client galleries":"My galleries",
     !user?"Demo media stays on this device. Use sample files only.":"",
     role==="creator"?button("＋ Create gallery","newGallery","","primary"):"")+
-    filters()+'<div class="galleryShelf">'+(galleries.map(galleryTile).join("")||empty("No galleries available"))+'</div>';
+    filters()+'<div class="galleryShelf">'+(galleries.map(g=>collectionTile(g)).join("")||empty("No galleries available"))+'</div>';
 };
 function galleryView(id) {
   const g = galleryGet(id);

@@ -260,7 +260,7 @@ function autoPhotos(root,jobs){
         }catch(e){
           if(!box.isConnected)return;
           const retry=document.createElement("button");
-          retry.textContent="Retry preview";retry.onclick=()=>observer.observe(box);
+          retry.className="retryPhoto";retry.textContent="Retry preview";retry.onclick=()=>observer.observe(box);
           const menu=box.closest(".galleryTile")?.querySelector(".tileMenu");
           if(menu){
             retry.onclick=()=>{retry.remove();observer.observe(box)};

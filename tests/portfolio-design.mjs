@@ -17,6 +17,7 @@ try{
     state.portfolio.push({id:"logo",kind:"product",title:"Studio identity",image:logo,published:true});
     go("portfolio");
   });
+  await page.locator("#portfolioMenu-pf2").locator("..").hover();
   await page.click('[data-act="earlierWork"][data-id=pf2]');
   assert.equal(await page.evaluate(()=>state.portfolio[0].id),"pf2");
   await page.click('[data-act="designSite"]');

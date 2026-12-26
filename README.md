@@ -1,4 +1,4 @@
-# SolvaFrame v1.5.2
+# SolvaFrame v1.5.3
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -113,3 +113,7 @@ The live QA run used an isolated studio and synthetic images and video. It cover
 ### Gallery cards in 1.5.2
 
 Each card shows the cover and name. Hover or use Tab to reveal actions. Tap the cover on touchscreens. Press Escape or tap outside to dismiss. Client and review details appear inside the gallery.
+
+### Gallery and portfolio previews in 1.5.3
+
+Cards show the cover and name. Hover or use Tab to reach the controls. Click or tap the cover or name for a full preview, then use Options to manage the item on touchscreens. Gallery previews support group filtering and arrow keys in the media viewer. The studio portfolio opens with the selected work and includes private drafts. Choose Published only to see the public selection. Previewing does not create a link or publish changes.
