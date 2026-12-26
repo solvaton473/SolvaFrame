@@ -809,7 +809,7 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
         cover: Math.max(
           0,
           g.media.findIndex((m) =>
-            entry?.cover ? m.id === entry.cover : m.type.startsWith("image/"),
+            entry?.cover ? m.id === entry.cover : m.id === coverPhoto(g)?.id,
           ),
         ),
       }),
@@ -914,7 +914,7 @@ function expiredLink(s) {
 function protectionFields(g) {
   const photos = g.media.filter((m) => m.type.startsWith("image/"));
   return (
-    '<details class="sf-options"><summary>Cover, password &amp; expiration</summary><div class="field"><label for="coverId">Cover photo</label><select name="coverId" id="coverId"><option value="">First photo in gallery</option>' +
+    '<details class="sf-options"><summary>Cover, password &amp; expiration</summary><div class="field"><label for="coverId">Cover photo</label><select name="coverId" id="coverId"><option value="">Gallery cover (automatic if unset)</option>' +
     photos
       .map(
         (m) => '<option value="' + esc(m.id) + '">' + esc(m.name) + "</option>",
@@ -1044,7 +1044,7 @@ function pickLinks(data) {
 }
 async function directoryData(g, s) {
   const info = s.root
-    ? { root: s.root, mediaKey: s.seed ? s.key : undefined, display: g.display ? galleryStyle(g.display) : undefined }
+    ? { root: s.root, album:albumInfo(g,s), mediaKey: s.seed ? s.key : undefined, display: g.display ? galleryStyle(g.display) : undefined }
     : {
         waiting: true,
         title: g.title.slice(0, 200),
@@ -1589,7 +1589,7 @@ acts.galleryDisplay = (id) => {
     preview();
   };
   preview();
-  const photos = galleryMedia(g).filter(m => m.type.startsWith("image/") && m.size <= 150000000);
+  const photos = galleryMedia(g).filter(m => m.type.startsWith("image/") && m.size <= 150000000).sort((a,b)=>Number(b.id===g.coverId)-Number(a.id===g.coverId));
   sample.querySelectorAll(".sampleFrame").forEach((frame,i) => queuePhoto(async()=>{
     const m = photos[i];
     if (!m) return;
@@ -1977,7 +1977,7 @@ async function openShared(fragment) {
     }
     const readJSON = async (id, key) =>
       JSON.parse(new TextDecoder().decode(await read(id, key)));
-    let rootId = match[1], sharedDisplay;
+    let rootId = match[1], sharedDisplay, sharedAlbum;
     if (fragment.startsWith("#share=")) {
       const response = await fetch(endpoint + linkRows + "/" + rootId, {
         credentials: "omit",
@@ -2018,7 +2018,7 @@ async function openShared(fragment) {
         return;
       }
       rootId = ref.root;
-      sharedDisplay = ref.display;
+      sharedDisplay = ref.display; sharedAlbum=ref.album;
     }
     const root = await readJSON(rootId, master);
     const style = galleryStyle(sharedDisplay);
@@ -2051,7 +2051,9 @@ async function openShared(fragment) {
         )
       )
         throw Error();
-      const cover =
+      const album=Array.isArray(sharedAlbum?.assign)&&sharedAlbum.assign.length===list.length&&Array.isArray(sharedAlbum.names)?sharedAlbum:{names:[],assign:[]};
+      const names=album.names.map(String),groupFor=i=>Number.isInteger(album.assign[i])&&names[album.assign[i]]?album.assign[i]:-1;
+      const cover = Number.isInteger(album.cover)&&list[album.cover]?album.cover:
         Number.isInteger(root.cover) && list[root.cover] ? root.cover : 0;
       const cacheKey = "sf-favourites-" + match[1] + "-" + root.index;
       try {
@@ -2071,16 +2073,15 @@ async function openShared(fragment) {
       );
       const tag = (i) => String(i + 1).padStart(3, "0");
       const video = (m) => m.type.startsWith("video/");
-      const order = [
-        cover,
-        ...list.map((_, i) => i).filter((i) => i !== cover),
-      ];
+      const indices=list.map((_,i)=>i);
+      const initial=Array.isArray(album.order)&&album.order.length===list.length&&new Set(album.order).size===list.length&&album.order.every(i=>Number.isInteger(i)&&list[i])?album.order:[cover,...indices.filter(i=>i!==cover)];
+      const order=initial.slice(),selected=new Set();
       guest.innerHTML =
         '<header class="sf-brand"><strong>Solva<span>Frame</span></strong><span>' +
         esc(root.studio) +
         "</span></header>" +
         '<div class="sf-cover"><div id="heroArt"></div><div class="sf-caption"><small>' +
-        esc(shareLabels[root.mode]) +
+        esc(proof?"Proofs":"Client gallery") +
         " &nbsp; / &nbsp; " +
         list.length +
         (list.length === 1 ? " FILE" : " FILES") +
@@ -2093,11 +2094,10 @@ async function openShared(fragment) {
             "</p>"
           : "") +
         '<div class="sf-tools"><label class="sf-layout">Layout <select id="sfLayout"><option>Grid</option><option>Mosaic</option><option>Journal</option></select></label><button id="sfAll" aria-pressed="true">All files</button><button id="sfPicks" aria-pressed="false"></button><button id="sfShare">Share favourites</button>' +
-        (proof
-          ? ""
-          : '<button id="sfZip" class="primary">Download all (.zip)</button>') +
+        (names.length?'<select id="sfGroup" aria-label="Group">'+albumFilter(names,indices.some(i=>groupFor(i)<0))+'</select>':"")+
+        '<select id="sfSort" aria-label="Sort gallery">'+albumOptions(["Studio order","Upload order","Newest first",...(!proof?["Name A–Z","Name Z–A"]:[]),...(names.length?["Group order"]:[])])+'</select>'+
         '</div><p id="sfStatus" role="status"></p><div id="sfGrid"></div><div id="sfNone" hidden>No favourites yet. Select the heart on a photo or video.</div>' +
-        '<dialog id="sfLight" aria-label="Gallery slideshow"><div class="sf-strip"><span id="slideName"></span><button id="slideHeart"></button><button id="slideFull">Full screen</button><button id="slideClose" aria-label="Close slideshow">✕</button></div><div id="slideArt"></div><div class="sf-strip"><button id="slidePrev" aria-label="Previous">←</button><button id="slidePlay">Play</button><button id="slideNext" aria-label="Next">→</button></div></dialog>';
+        '<dialog id="sfLight" aria-label="Gallery slideshow"><div class="sf-strip"><span id="slideName"></span><button id="slideHeart"></button><button id="slideFull">Full screen</button><button id="slideClose" aria-label="Close slideshow">✕</button></div><div id="slideArt"></div><div class="sf-strip"><button id="slidePrev" aria-label="Previous">←</button><button id="slidePlay">Play</button><button id="slideNext" aria-label="Next">→</button></div>' + (proof?"":'<div class="fileMenu" id="slideDownloads" hidden></div>')+'</dialog>';
       paintGallery(guest,style);
       $("#sfLayout").value = style.layout;
       $("#sfLayout").onchange = e => {
@@ -2114,7 +2114,21 @@ async function openShared(fragment) {
         timer,
         version = 0,
         slideUrl;
-      const filtered = () => (only ? order.filter((i) => picks.has(i)) : order);
+      let activeGroup="all",direct=false;
+      const filtered=()=>order.filter(i=>(!only||picks.has(i))&&(activeGroup==="all"||groupFor(i)===Number(activeGroup)));
+      const menu=$("#slideDownloads");
+      const updateMenu=proof?null:downloadMenu(menu,order,names,groupFor,selected,(ids,zip,suffix)=>{
+        setRunning(false);saveItems(ids,zip,suffix);
+      });
+      if(menu)menu.addEventListener("selectionchange",refresh);
+      if(names.length)$("#sfGroup").onchange=e=>{activeGroup=e.target.value;refresh()};
+      $("#sfSort").onchange=e=>{
+        const mode=e.target.value;
+        const next=mode==="Studio order"?initial:sortAlbum(indices,mode,i=>list[i].name,groupFor);
+        order.splice(0,order.length,...next);
+        for(const i of order)grid.append(cards[i]);
+        refresh();
+      };
       const assertOpen = () => {
         if (expiresAt && Date.now() >= expiresAt)
           throw Error("This link has expired.");
@@ -2143,17 +2157,18 @@ async function openShared(fragment) {
         await collect(m, (b) => buffers.push(b));
         return new Blob(buffers, { type: m.type });
       }
-      async function saveItems(indices, zip) {
+      async function saveItems(indices, zip, suffix) {
         if (busy || proof || !indices.length) return;
         const items = indices.map((i) => list[i]),
           total = items.reduce((n, m) => n + m.size, 0);
         const name = zip
-          ? zipName(root.title) + (only ? "-favourites" : "") + ".zip"
+          ? zipName(root.title) + "-" + zipName(suffix) + ".zip"
           : zipName(items[0].name);
         let sink;
         busy = true;
         writing++;
         refresh();
+        const status=menu.querySelector("small");
         status.textContent = "Preparing download…";
         const buffers = [];
         try {
@@ -2222,17 +2237,14 @@ async function openShared(fragment) {
         $("#sfPicks").setAttribute("aria-pressed", String(only));
         $("#sfAll").setAttribute("aria-pressed", String(!only));
         $("#sfShare").disabled = !picks.size;
-        $("#sfPlay").disabled = only && !picks.size;
-        if (!proof) {
-          $("#sfZip").textContent = only
-            ? "Download favourites (.zip)"
-            : "Download all (.zip)";
-          $("#sfZip").disabled = busy || (only && !picks.size);
-          for (const button of grid.querySelectorAll(".sf-get")) button.disabled = busy;
-        }
-        $("#sfNone").hidden = !only || !!picks.size;
+        const visible=new Set(filtered());
+        $("#sfPlay").disabled=!visible.size;
+        if(menu)updateMenu(position,busy);
+        $("#sfNone").hidden=!!visible.size;
+        $("#sfNone").textContent="No files match this selection.";
         for (const [i, node] of cards.entries()) {
-          node.hidden = only && !picks.has(i);
+          node.hidden=!visible.has(i);
+          if(!proof)node.querySelector("input").checked=selected.has(i);
           paintHeart(node.querySelector(".sf-heart"), i);
         }
         paintHeart($("#slideHeart"), position);
@@ -2250,12 +2262,12 @@ async function openShared(fragment) {
         }
         refresh();
         if (light.open && only && !picks.has(position)) {
-          if (picks.size) display(filtered()[0]);
+          if (filtered().length) display(filtered()[0]);
           else light.close();
         }
       }
       $("#sfAll").onclick = () => {
-        only = false;
+        only = false;activeGroup="all";if(names.length)$("#sfGroup").value="all";
         refresh();
       };
       $("#sfPicks").onclick = () => {
@@ -2284,7 +2296,7 @@ async function openShared(fragment) {
           }
         }
       };
-      if (!proof) $("#sfZip").onclick = () => saveItems(filtered(), true);
+
       const pendingArt = [],
         artMap = new Map();
       let workers = 0;
@@ -2334,15 +2346,14 @@ async function openShared(fragment) {
           '</button><div class="sf-meta"><span>' +
           esc(label(i)) +
           '</span><button class="sf-heart"></button></div>' +
-          (!proof
-            ? '<button class="sf-get">Download · ' +
-              byteLabel(m.size) +
-              "</button>"
-            : "");
+          '<div class="sf-meta"><small>'+esc(names[groupFor(i)]||(names.length?"Ungrouped":""))+'</small>'+
+          (proof?"":'<label class="filePick"><input type="checkbox">Select</label>')+'</div>';
         card.querySelector(".sf-photo").onclick = () => launch(i, false);
         card.querySelector(".sf-heart").onclick = () => favourite(i);
-        if (!proof)
-          card.querySelector(".sf-get").onclick = () => saveItems([i], false);
+        if(!proof)card.querySelector("input").onchange=e=>{
+          if(e.target.checked)selected.add(i);else selected.delete(i);
+          refresh();
+        };
         cards[i] = card;
         grid.append(card);
         artMap.set(card, i);
@@ -2361,6 +2372,7 @@ async function openShared(fragment) {
           m = list[i],
           box = $("#slideArt");
         position = i;
+        if(menu){menu.hidden=!direct;updateMenu(i,busy)}
         clearTimeout(timer);
         paintHeart($("#slideHeart"), i);
         $("#slideName").textContent = label(i);
@@ -2394,6 +2406,8 @@ async function openShared(fragment) {
       }
       function launch(i, auto) {
         if (i === undefined) return;
+        direct=!auto;
+        if(menu){menu.querySelector("small").textContent="";menu.querySelector("select").value="one";}
         light.showModal();
         if (auto && guest.requestFullscreen)
           guest.requestFullscreen().catch(() => {});
@@ -2401,6 +2415,7 @@ async function openShared(fragment) {
         display(i);
       }
       $("#sfPlay").onclick = () => launch(filtered()[0], true);
+      if(menu)$("#slideArt").onclick=()=>{direct=true;menu.hidden=false;updateMenu(position,busy)};
       $("#slideHeart").onclick = () => favourite(position);
       $("#slideClose").onclick = () => light.close();
       $("#slidePrev").onclick = () => move(-1);
@@ -2412,6 +2427,7 @@ async function openShared(fragment) {
         else guest.requestFullscreen().catch(() => {});
       };
       light.addEventListener("keydown", (e) => {
+        if(e.target.tagName==="SELECT")return;
         if (e.key === "ArrowLeft") move(-1);
         if (e.key === "ArrowRight") move(1);
       });

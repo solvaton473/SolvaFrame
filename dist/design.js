@@ -28,7 +28,7 @@ function designedSite(data) {
   const tags=Object.entries(design).map(([k,v])=>' data-'+k+'="'+esc(v)+'"').join("");
   const logo=data.items.find(i=>i.logo && safePicture(i));
   const work=data.items.filter(i=>i!==logo);
-  const image=safePicture(work.find(i=>i.featured)) || safePicture(work.find(safePicture));
+  const image=safePicture(data.cover)||safePicture(work.find(i=>i.featured)) || safePicture(work.find(safePicture));
   const categories=[...new Set(work.map(i=>i.kind).filter(Boolean))];
   const canBook=data.booking?.open;
   const email=validAddress(data.contact)?'<a href="mailto:'+esc(data.contact)+'">Enquire</a>':"";
@@ -96,16 +96,32 @@ acts.designSite=()=>{
   const settings=Object.entries(folioChoices).map(([k,[title,...values]])=>options(k,title,defaults[k],values)).join("");
   modal("Portfolio design",'<form class="studioDesign" id="folioEditor"><section><div class="previewBar"><strong>Live preview</strong><button type="button" id="compactPreview" aria-pressed="false">Phone size</button></div><div id="folioPreview"></div></section><aside>'+
     presetButtons()+'<p class="muted">Select a preset or adjust each detail. Only work marked Published appears here.</p>'+
+    '<div class="coverUpload"><label for="folioFile">Portfolio cover</label><input type="file" id="folioFile" accept="image/jpeg,image/webp,image/png"><p class="muted" id="coverNotice" role="status"></p><button type="button" class="small" id="resetFolio">Use portfolio work instead</button></div>'+
     '<div class="form-grid">'+pick("featureId","Cover image","First photo",selected.featureId)+
     pick("logoId","Studio logo","Text only",selected.logoId??images.find(x=>x.title==="Studio identity")?.id)+settings+
     '</div><p class="muted">The logo comes from your published images. Save your design, then publish the page to make it live.</p><div class="actions"><button class="primary">Save design</button><button type="button" data-act="close">Cancel</button></div></aside></form>');
   const editor=$("#folioEditor"), preview=$("#folioPreview");
-  const values=()=>Object.fromEntries(new FormData(editor));
+  let cover=site.coverImage||"",processing=false;
+  const file=$("#folioFile"),note=$("#coverNotice"),reset=$("#resetFolio");
+  const values=()=>({...Object.fromEntries(new FormData(editor)),featureId:cover?"":$("#f-featureId").value});
   const paint=()=>{
     const data=websiteData(values());
+    data.cover=cover?{image:cover}:undefined;
+    $("#f-featureId").disabled=!!cover;
+    reset.hidden=!cover;
+    note.textContent=cover?"This image appears only as the cover when you publish.":"Upload a separate cover or choose a published image below.";
     preview.innerHTML=designedSite({...data,booking:undefined});
   };
   wirePresets(editor,paint);editor.oninput=paint;paint();
+  file.onchange=async()=>{
+    const f=file.files[0];if(!f)return;
+    processing=true;file.disabled=reset.disabled=editor.querySelector(".primary").disabled=true;
+    note.textContent="Preparing cover…";
+    try{cover=await portfolioImage(f);paint()}
+    catch(e){note.textContent=e.message;file.value=""}
+    finally{processing=false;file.disabled=reset.disabled=editor.querySelector(".primary").disabled=false}
+  };
+  reset.onclick=()=>{cover="";file.value="";paint()};
   $("#compactPreview").onclick=e=>{
     const small=preview.classList.toggle("phoneSize");
     e.currentTarget.setAttribute("aria-pressed",String(small));
@@ -113,9 +129,10 @@ acts.designSite=()=>{
   };
   editor.onsubmit=async e=>{
     e.preventDefault();
+    if(processing)return;
     const v=values();
     if(v.logoId && v.logoId===v.featureId)return toast("Choose a different photo for the cover.");
-    state.studio.site={...site,design:v};
+    state.studio.site={...site,design:v,coverImage:cover};
     await save();close();render();
     toast(dirty?"Design unsaved. Check studio sync.":"Design saved. Publish the page when ready.");
   };

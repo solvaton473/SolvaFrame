@@ -1,4 +1,4 @@
-# SolvaFrame v1.3.1
+# SolvaFrame v1.4.0
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -83,3 +83,15 @@ The 20 GB limit counts selected source bytes. A signed-in studio also needs spac
 Keep the dialog open for recovery. Retry remaining restarts interrupted files. Retry saving syncs the gallery after a completed transfer without sending that file again. If a save response was lost, SolvaFrame checks the private workspace payload before retrying. Different edits from another session still trigger a conflict.
 
 Large originals use 16 MB storage segments. Continuation segments are binary objects with the same owner permissions. The gallery retains the source filename, format and per-segment integrity checks. Existing files remain readable.
+
+## Covers and file groups in 1.4.0
+
+Open a gallery and choose Cover & groups. Choose a cover from the gallery, create or rename groups, order them with the arrows and move selected files together. Each file belongs to one group or remains ungrouped. Removing a group keeps the files. Choose Group order as the default sort to arrange the collection by group.
+
+A saved design applies to future shares. Opt into updating eligible active links to refresh their presentation. Individual cover overrides take priority. Groups filter the files in a link and do not restrict access. Create a separate gallery to limit which files a client can see.
+
+Use Select on tiles, then open a photo to access the download menu. Choose the current file, a named group, selected files or all files. ZIP downloads span the entire shared collection for the chosen scope, independently of the current filter. View-only shares have no downloads. Paid shares require unlocking.
+
+In Portfolio choose Design portfolio. Upload a separate cover or select a published photo. Save the design and publish the page to update the public site.
+
+Run tests/collections.mjs and tests/gallery-display.mjs for organizer, cover, proof and download checks.

@@ -58,6 +58,9 @@ try {
   }
   const runs=await p.evaluate(async()=>{
     const g=galleryGet("trial"), output=[];
+    g.media=Array.from({length:6},(_,i)=>({id:"photo"+i,name:"Test "+i,type:"image/webp",groupId:i===5?"private":i<3?"a":"b"}));
+    g.groups=[{id:"a",name:"Ceremony"},{id:"b",name:"Reception"},{id:"private",name:"Unshared group"}];
+    g.coverId="photo2";
     const pic=await (await fetch("/mark.webp")).blob();
     for(const mode of ["view","download","paid","legacy"]){
       const id=()=>crypto.randomUUID(), seed=randomHex(32);
@@ -68,11 +71,13 @@ try {
       for(const [blob,k,i] of [
         [pic,key,media],
         [jsonBlob(Array.from({length:5},(_,n)=>({name:"Photo "+n,size:pic.size,type:"image/webp",chunks:[media]}))),key,index],
-        [jsonBlob({index,studio:"Test",title:"Coast",count:5,mode:mode==="legacy"?"view":mode,cover:2,amount:10}),master,s.root]
+        [jsonBlob({index,studio:"Test",title:"Coast",count:5,mode:mode==="legacy"?"view":mode,cover:mode==="legacy"?2:0,amount:10}),master,s.root]
       ]){
         const bytes=new Uint8Array(await (await seal(blob,k,i)).arrayBuffer());
         files[i]=btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(""));
       }
+      if(mode!=="legacy")s.mediaIds=g.media.slice(0,5).map(m=>m.id);
+      if(mode!=="legacy"&&JSON.stringify(albumInfo(g,s)).includes("Unshared"))throw Error("Private group");
       const data=await directoryData(mode==="legacy"?{}:g,s);
       output.push({mode,files,data,code,href:linkUrl(s)});
     }
@@ -102,7 +107,15 @@ try {
     }
     await c.waitForSelector("#sfGrid img");
     assert.equal(await c.inputValue("#sfLayout"),mode==="legacy"?"Grid":"Mosaic");
-    assert.equal(await c.locator("#sfZip").count(),["view","legacy"].includes(mode)?0:1);
+    assert.equal(await c.locator(".getFiles:visible,.sf-get,#sfZip").count(),0);
+    if(mode!=="legacy"){
+      await c.selectOption("#sfGroup","1");
+      assert.equal(await c.locator("#sfGrid article:visible").count(),2);
+      await c.selectOption("#sfGroup","all");
+      await c.selectOption("#sfSort","Newest first");
+      assert.match(await c.locator("#sfGrid article").first().textContent(),/Photo 4/);
+      await c.selectOption("#sfSort","Studio order");
+    }
     if(mode!=="legacy") assert.equal(await c.textContent(".sf-welcome"),saved.welcome);
     await c.locator(".sf-heart").first().click();
     for(const width of [390,1280]){
@@ -116,7 +129,11 @@ try {
     await c.click("#sfPicks");
     assert.equal(await c.locator("#sfGrid article:visible").count(),1);
     if (mode==="paid" || mode==="download") {
-      const [download]=await Promise.all([c.waitForEvent("download"),c.click("#sfZip")]);
+      await c.locator(".filePick input:visible").first().check();
+      await c.locator(".sf-photo:visible").first().click();
+      await c.waitForSelector("#slideArt img");
+      await c.selectOption("#slideDownloads select","selected");
+      const [download]=await Promise.all([c.waitForEvent("download"),c.click(".getFiles")]);
       const archive=await readFile(await download.path());
       assert.equal(archive.readUInt32LE(0),0x04034b50);
       const length=archive.readUInt16LE(26);
@@ -125,9 +142,19 @@ try {
       const start=30+length+archive.readUInt16LE(28);
       const original=await readFile(new URL("../dist/mark.webp",import.meta.url));
       assert.deepEqual(archive.subarray(start,start+original.length),original);
+      for(const [scope,n] of [["group",3],["album1",2],["all",5],["one",1]]){
+        await c.selectOption("#slideDownloads select",scope);
+        const [result]=await Promise.all([c.waitForEvent("download"),c.click(".getFiles")]);
+        const bytes=await readFile(await result.path());
+        if(scope==="one")assert.deepEqual(bytes,original);
+        else assert.equal(bytes.readUInt16LE(bytes.length-12),n);
+      }
+      await c.click("#slideClose");
+      assert.equal(await c.locator(".getFiles:visible").count(),0);
     }
     await c.locator(".sf-photo:visible").first().click();
     await c.waitForSelector("#slideArt img");
+    if(["view","legacy"].includes(mode))assert.equal(await c.locator(".getFiles").count(),0);
     await c.click("#slideClose");
     await c.locator(".sf-heart:visible").first().click();
     assert.ok(await c.isDisabled("#sfPlay"));

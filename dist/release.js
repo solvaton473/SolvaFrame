@@ -804,6 +804,7 @@ const showcasePath = "/tablesdb/solvaframe/tables/showcases/rows";
 const siteURL = (id) => home + "?portfolio=" + encodeURIComponent(id);
 const websiteData = (design=state.studio.site?.design) => ({
   design: design ? folioStyle(design) : undefined,
+  cover: design && state.studio.site?.coverImage ? {image:state.studio.site.coverImage} : undefined,
   name: state.studio.name,
   bio: state.studio.bio,
   location: state.studio.location,
@@ -958,13 +959,13 @@ acts.publishSite = async () => {
       "Set a page name in Page settings and mark at least one work as Published first.");
   if (
     !confirm(
-      "Publish these works, studio description, location, displayed contact information and any enabled booking services on the public web? Confirm you have permission to share all images.",
+      "Publish the portfolio cover, these works, studio description, location, displayed contact information and any enabled booking services on the public web? Confirm you have permission to share all images.",
     )
   )
     return;
   try {
     // Generate metadata-free public previews without changing private source images.
-    for (const item of data.items) {
+    for (const item of [...data.items,...(data.cover?[data.cover]:[])]) {
       if (!item.image) continue;
       if (!/^data:image\/(jpeg|png|webp);base64,/i.test(item.image))
         throw Error("Choose JPEG, PNG or WebP previews.");

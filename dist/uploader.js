@@ -258,7 +258,7 @@ function previewCards(){
   const jobs=[];
   for(const box of document.querySelectorAll("#content [data-gallery-cover]")){
     const g=galleryGet(box.dataset.galleryCover);
-    const m=g?.media?.find(x=>x.type.startsWith("image/"));
+    const m=g&&coverPhoto(g);
     if(m)jobs.push([box,{m,cover:true,proof:role==="client"&&g.status!=="Ready"}]);
   }
   if(jobs.length)cardObserver=autoPhotos($("#content"),jobs);
