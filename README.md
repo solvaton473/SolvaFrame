@@ -1,4 +1,4 @@
-# SolvaFrame v1.2.0
+# SolvaFrame v1.3.0
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -65,3 +65,13 @@ Choose Customize display on a client gallery. Start with Coast, Noir or Grove, t
 Choose Design portfolio under Portfolio. Select published work for the cover and optional studio logo, check the phone preview and save. Edit or reorder individual pieces in Portfolio. Use Publish page under Portfolio website to apply changes to the public snapshot. Private galleries stay separate.
 
 Run tests/portfolio-design.mjs and tests/gallery-display.mjs with Playwright Core, CHROMIUM set to a browser executable and dist served at http://localhost:8183/.
+
+## Uploads and previews in 1.3.0
+
+In a gallery choose Upload media, add files or a folder, then choose one photo setting. Original preserves bytes. High, Balanced and Web cap the long edge at 4096, 2560 and 1600 pixels with browser quality settings of 94%, 87% and 80%. No upscaling. Smaller versions are still images without the camera metadata. Videos are unchanged. Download links deliver the version uploaded. Retain your own originals.
+
+Keep this tab open. Pause takes effect after the current file. Stop interrupts at a transfer boundary. Retry remaining keeps saved items and restarts unfinished files in this dialog. Close or reload discards the queue. The input limit is 20 GB per selection including additions. Actual capacity depends on your plan and free space. Queued share links wait for the batch to finish.
+
+Private gallery cards and photo tiles load as they approach the screen. Photos over 150 MB require downloading. Large portfolio images are automatically resized to fit the existing 1.5 MB per-image budget. Portfolio work stays separate from gallery uploads.
+
+Run tests/uploader.mjs with the same browser configuration as the design tests. It uses local demo storage and simulated cloud transfers.

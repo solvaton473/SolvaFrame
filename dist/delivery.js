@@ -296,158 +296,6 @@ async function downloadOriginal(m) {
     writing--;
   }
 }
-function batchDialog(g) {
-  const dialog = $("#modal");
-  clearPreviews();
-  modal(
-    "Upload photos and videos",
-    '<p>Choose up to <strong>20 GB per batch</strong> of JPG, PNG, WebP, MP4 or WebM files.</p><p id="budget" class="muted"></p><div class="field"><label for="batchFiles">Photos and videos</label><input type="file" id="batchFiles" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></div><p id="selection"></p><progress style="width:100%;accent-color:#c72636" id="meter" max="1" value="0"></progress><p id="transfer" role="status"></p><div class="actions"><button class="primary" id="startBatch" disabled>Upload</button><button class="ghost" id="returnBatch">Back to gallery</button></div>',
-  );
-  const input = $("#batchFiles"),
-    label = $("#selection"),
-    meter = $("#meter"),
-    msg = $("#transfer"),
-    start = $("#startBatch"),
-    back = $("#returnBatch"),
-    cross = $("#close-modal");
-  let queue = [],
-    busy = false,
-    stop = false,
-    done = 0,
-    total = 0,
-    capacity = user ? storageLimit() : Infinity;
-  const used = () => (user ? shareUsage() : 0);
-  const budget = () =>
-    ($("#budget").textContent = user
-      ? "Shared cloud limit: " +
-        byteLabel(capacity) +
-        ". Your galleries and shared copies use " +
-        byteLabel(used()) +
-        ". Other studios also use this space."
-      : "Demo only. Files stay in this browser and depend on local disk space.");
-  budget();
-  input.onchange = async () => {
-    start.disabled = true;
-    start.textContent = "Upload";
-    msg.textContent = "";
-    meter.value = 0;
-    done = 0;
-    queue = Array.from(input.files);
-    label.textContent =
-      queue.length +
-      " files · " +
-      byteLabel(queue.reduce((n, f) => n + f.size, 0));
-    if (!user && navigator.storage?.estimate) {
-      const estimate = await navigator.storage.estimate().catch(() => null);
-      if (estimate?.quota) capacity = estimate.quota - estimate.usage;
-    }
-    try {
-      total = checkBatch(queue, used(), capacity);
-      meter.max = total;
-      start.disabled = false;
-    } catch (e) {
-      msg.textContent = e.message;
-    }
-  };
-  const guard = (e) => {
-    if (busy) e.preventDefault();
-  };
-  back.onclick = () => {
-    if (!busy) return galleryView(g.id);
-    stop = true;
-    back.disabled = true;
-    msg.textContent = "Stopping after the current chunk…";
-  };
-  start.onclick = async () => {
-    if (busy || !queue.length) return;
-    if (dirty) {
-      msg.textContent = "Finish saving your workspace first.";
-      return;
-    }
-    busy = true;
-    stop = false;
-    writing++;
-    cross.disabled = input.disabled = start.disabled = true;
-    dialog.addEventListener("cancel", guard);
-    back.textContent = "Stop upload";
-    try {
-      const count = queue.length;
-      while (queue.length) {
-        const file = queue[0];
-        const progress = (n) => {
-          meter.value = done + n;
-          if (!stop)
-            msg.textContent =
-              "File " +
-              (count - queue.length + 1) +
-              " of " +
-              count +
-              " · " +
-              file.name +
-              " · " +
-              byteLabel(done + n) +
-              " / " +
-              byteLabel(total) +
-              " · " +
-              Math.floor((100 * (done + n)) / total) +
-              "%";
-        };
-        progress(0);
-        const record = await storeOriginal(file, progress, () => stop);
-        galleryMedia(g).push(record);
-        g.count = g.media.length;
-        g.approval = "Pending";
-        g.status = "Review";
-        g.feedback = "";
-        done += file.size;
-        queue.shift();
-        await save();
-        if (dirty)
-          throw Error(
-            "Workspace save failed. Close this panel and retry saving before continuing.",
-          );
-        budget();
-        if (stop && queue.length) throw Error("Upload stopped.");
-      }
-      const waiting =
-        user &&
-        linksOf(g).some(
-          (s) => s.route && !s.active && !s.cleanup && !expiredLink(s),
-        );
-      let notice = "";
-      if (waiting) {
-        back.disabled = true;
-        notice = await publishWaiting(g, (t) => (msg.textContent = t));
-        budget();
-      }
-      msg.textContent =
-        "Upload complete · " +
-        byteLabel(done) +
-        (notice
-          ? " · Check Manage links. " + notice
-          : waiting
-            ? " · Gallery links ready."
-            : "");
-      label.textContent = "All files saved.";
-      input.value = "";
-    } catch (e) {
-      meter.value = done;
-      msg.textContent = e.message;
-      label.textContent =
-        byteLabel(done) + " transferred · " + queue.length + " files remaining";
-      start.textContent = "Retry remaining files";
-    } finally {
-      busy = false;
-      writing--;
-      cross.disabled = input.disabled = back.disabled = false;
-      start.disabled = !queue.length || dirty;
-      back.textContent = "Back to gallery";
-      dialog.removeEventListener("cancel", guard);
-      render();
-    }
-  };
-}
-
 async function upload(
   id,
   file,
@@ -703,7 +551,7 @@ async function openStudio() {
 // Encrypted gallery snapshots. Only the creator's private row holds the paid release code.
 const shareLabels = {
   view: "View only",
-  download: "Download originals",
+  download: "Download gallery files",
   paid: "Paid access",
 };
 const randomHex = (n) =>
@@ -881,6 +729,7 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
           m.name,
       );
       const chunks = [];
+      const thumbParts=[];
       let type = m.type,
         size = 0;
       if (mode === "view") {
@@ -902,6 +751,7 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
         for (const id of mediaParts(m)) {
           const blob = await readOriginalPart(m, id);
           size += blob.size;
+          if(m.type.startsWith("image/") && m.size<=150000000)thumbParts.push(blob);
           for (let i = 0; i < blob.size; i += 25000000)
             chunks.push(await putCopy(blob.slice(i, i + 25000000), content, s));
         }
@@ -913,13 +763,12 @@ async function buildLink(g, mode, amount, instructions, tick, entry) {
         mode !== "view" &&
         m.type.startsWith("image/") &&
         m.size > 2000000 &&
-        !m.parts &&
-        m.size <= PART_BYTES &&
+        thumbParts.length &&
         typeof createImageBitmap === "function"
       ) {
         let bitmap;
         try {
-          bitmap = await createImageBitmap(await readOriginalPart(m, m.id));
+          bitmap = await createImageBitmap(new Blob(thumbParts,{type:m.type}));
           const ratio = Math.min(
             1,
             1440 / Math.max(bitmap.width, bitmap.height),
@@ -1143,7 +992,7 @@ function linkPicker(g) {
       )
       .join("") +
     '<p class="muted" id="proofHelp" hidden>Watermarked photos and silent clips up to 20 seconds. Video proofs require supported videos up to 500 MB. Screenshots are possible.</p>' +
-    '<p id="downloadHelp" hidden>Anyone with the download link gets the originals for free, even if a separate paid link exists. Share it only with intended recipients.</p>' +
+    '<p id="downloadHelp" hidden>Anyone with the download link gets the uploaded files for free, even if a separate paid link exists. Share it only with intended recipients.</p>' +
     '<fieldset disabled hidden id="paidFields" style="padding:0;border:0"><p>Confirm payment yourself before sending the unlock code.</p><div class="field"><label for="fee">Price in EC$</label><input id="fee" name="share_fee" type="number" required min="0.01" max="999999" step="0.01"></div><div class="field"><label for="payInfo">Payment instructions</label><textarea required maxlength="600" name="share_info" id="payInfo" placeholder="How to pay and receive the code"></textarea></div></fieldset>' +
     protectionFields(g) +
     "<small>Each link uses extra storage. Each can be revoked separately.</small></fieldset>"
@@ -1379,7 +1228,7 @@ function emailText(g, s, message) {
   const details = {
     view: "View watermarked previews. Original files are not included.",
     download:
-      "This link allows anyone who has it to download the originals. Please keep it private.",
+      "This link allows anyone who has it to download the uploaded files. Please keep it private.",
     paid:
       "Price: EC$" +
       Number(s.amount).toFixed(2) +
@@ -1527,7 +1376,7 @@ function emailPanel(g, s, custom) {
   const warning = custom
     ? "Verify the address before sending."
     : s.mode === "download"
-      ? "This link gives free access to the originals."
+      ? "This link gives free access to the uploaded files."
       : s.mode === "paid"
         ? "Only the paid link is included. Send the unlock code separately after payment."
         : "Only watermarked previews are included.";
@@ -1739,12 +1588,13 @@ acts.galleryDisplay = (id) => {
     preview();
   };
   preview();
-  const photos = galleryMedia(g).filter(m => m.type.startsWith("image/") && !m.parts && m.size <= 5000000);
-  sample.querySelectorAll(".sampleFrame").forEach(async (frame,i) => {
+  const photos = galleryMedia(g).filter(m => m.type.startsWith("image/") && m.size <= 150000000);
+  sample.querySelectorAll(".sampleFrame").forEach((frame,i) => queuePhoto(async()=>{
     const m = photos[i];
     if (!m) return;
     try {
-      const blob = await readOriginalPart(m,m.id);
+      if(!frame.isConnected)return;
+      const blob = await resizePhoto(await previewSource(m),680,.84);
       if (!frame.isConnected || !blob) return;
       const img = new Image();
       img.alt = "";
@@ -1753,7 +1603,7 @@ acts.galleryDisplay = (id) => {
       frame.append(img);
       if (!i) sample.querySelector(".sampleBanner").prepend(img.cloneNode());
     } catch { /* Keep the example tile when a preview is unavailable. */ }
-  });
+  }));
   editor.onsubmit = async e => {
     e.preventDefault();
     const status = editor.querySelector('[role=status]');
@@ -3241,7 +3091,7 @@ function portalPanel(id) {
         empty(
           "Add bookings, issue documents or create gallery links for this client first.",
         )) +
-      '<p class="muted">Check the client name and each item. Download links provide free access to originals. Document notes are visible to the client.</p><div class="actions"><button class="primary">' +
+      '<p class="muted">Check the client name and each item. Download links provide free access to uploaded files. Document notes are visible to the client.</p><div class="actions"><button class="primary">' +
       (p ? "Update portal" : "Create portal") +
       '</button><button type="button" data-act="close">Close</button></div></form><p id="portalMessage" role="status"></p>',
   );

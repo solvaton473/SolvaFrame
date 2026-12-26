@@ -853,3 +853,28 @@ dialog.folioLight{background:#111;color:#fff;padding:16px 4vw;border:0;border-ra
  .folioCopy p{font-size:13px}
 }
 @container(max-width:460px){.folio[data-layout=Grid] .folioWork{grid-template-columns:1fr}}
+
+/* Batch transfers and private previews */
+#modal:has(#batchPanel){width:790px;max-width:96vw;max-height:94dvh;padding:clamp(16px,3vw,30px)}
+#batchPanel{font-size:14px;overflow-wrap:anywhere}
+#batchPanel [hidden]{display:none!important}
+#batchPanel p{line-height:1.45;margin:10px 0}
+#batchDrop{display:grid;justify-items:center;text-align:center;gap:8px;padding:22px 12px;background:#202226;border:1px dashed #a68c65;border-radius:16px}
+#batchDrop.over{background:#43361f;outline:2px solid #ffcd77}
+#batchPanel small{display:block;font-size:12px;font-weight:400;color:#c6c6ca}
+#batchPanel fieldset{border:0;margin:18px 0 8px;padding:0;min-width:0}
+#batchPanel legend{padding:0 0 9px;font-weight:700}
+.qualityGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.qualityGrid label{border:1px solid #48484c;border-radius:12px;padding:14px 10px;font-weight:600;cursor:pointer}
+.qualityGrid label:has(:checked){border-color:#ffcc73;background:#332919;color:#ffd080}
+.qualityGrid input{width:15px;height:15px;margin:0 7px 0 0;vertical-align:middle;accent-color:#ffc969}
+.qualityGrid small{margin-top:7px}
+#batchStrip:not(:empty){display:flex;gap:6px;margin-top:12px}
+#batchStrip img{width:min(17%,82px);aspect-ratio:1;object-fit:cover;border-radius:9px}
+#batchPanel progress{width:100%;accent-color:#ffcc75;height:12px}
+.batchSummary{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#batchErrors{color:#ffaf96;max-height:135px;overflow:auto}
+#batchPanel .actions{flex-wrap:wrap;gap:8px;margin-top:10px}
+.pickedPhoto img{display:block;width:100%;height:clamp(140px,25vh,300px);object-fit:contain;background:#121314;border-radius:12px;margin-top:12px}
+[data-gallery-cover] img{height:100%;width:100%;object-fit:cover}
+@media(max-width:640px){.qualityGrid{grid-template-columns:1fr 1fr}#batchPanel .actions button{padding:10px;font-size:13px}#batchDrop{padding:12px}#batchPanel small{font-size:11px}}

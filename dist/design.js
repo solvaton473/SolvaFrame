@@ -125,10 +125,11 @@ acts.editWork=id=>{
   if(!item||role!=="creator")return;
   form("Edit portfolio work",field("title","Title","text",item.title,req)+
     options("kind","Category",item.kind,kinds)+field("description","Description","textarea",item.description)+
-    field("image","Replace image (optional, up to 1.5 MB)","file"),async v=>{
-      const image=v.image?.size?await imageData(v.image):item.image;
+    field("image","Replace photo (large images automatically resized)","file"),async v=>{
+      const image=v.image?.size?await portfolioImage(v.image):item.image;
       Object.assign(item,{title:v.title,kind:v.kind,description:v.description,image});
     });
+  bindPhotoInput(item.image);
 };
 for(const [name,step] of [["earlierWork",-1],["laterWork",1]]) acts[name]=id=>{
   if(role!=="creator")return;
