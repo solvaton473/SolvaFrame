@@ -1,0 +1,105 @@
+import {chromium} from 'playwright-core'
+import backend from '../functions/studio-service/main.js'
+import assert from 'node:assert/strict'
+const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']})
+const accounts=Object.fromEntries(['owner','guest','third','admin'].map(id=>[id,{$id:id,name:id,status:true,email:id+'@example.org',emailVerification:true}]))
+process.env.APPWRITE_FUNCTION_API_ENDPOINT='https://local.test'
+process.env.SF_ADMIN_EMAIL=accounts.admin.email
+let table=new Map(),ws=new Map(),rev=0
+globalThis.fetch=async(url,opt)=>{
+ const u=new URL(url),id=u.pathname.split('/').at(-1),body=JSON.parse(opt.body||'{}')
+ if(id==='account')return Response.json(accounts[opt.headers['X-Appwrite-JWT']])
+ if(opt.method==='GET'&&id==='rows'){
+ const q=JSON.parse(u.searchParams.get('queries[]'))
+ return Response.json({rows:[...table.values()].filter(x=>q.method==='equal'?q.values.includes(x.$id):x.$id.startsWith(q.values[0]))})
+ }
+ if(opt.method==='GET')return Response.json(table.get(id)||{},{status:table.has(id)?200:404})
+ if(opt.method==='POST'&&table.has(body.rowId))return Response.json({},{status:409})
+ let row={...body.data,$id:body.rowId||id};table.set(row.$id,row)
+ return Response.json(row)
+}
+async function execute(account,bodyJson){
+return backend({req:{headers:{'x-appwrite-user-jwt':account,'x-appwrite-user-id':account},bodyJson},res:{json:(obj,status)=>({responseBody:JSON.stringify(obj),responseStatusCode:status})}})
+}
+const url='http://localhost:8183'
+let errors=[]
+async function open(who,path=''){
+ const p=await b.newPage({viewport:{width:390,height:845}})
+ p.setDefaultTimeout(3600)
+ p.on('pageerror',e=>{errors.push(e.message);console.log(e.stack.slice(0,310))})
+ p.on('dialog',d=>d.accept())
+ await p.route('**/v1/**',async r=>{
+ const req=r.request(),u=new URL(req.url()),path=u.pathname,method=req.method(),body=req.postDataJSON()||{}
+ let json,status=200
+ if(path.endsWith('/account'))json=accounts[who]
+ else if(path.endsWith('executions'))json=await execute(who,JSON.parse(body.body))
+ else{
+ const id=body.rowId||path.split('/').at(-1)
+ if(method==='GET'){json=ws.get(id);if(!json)status=404}
+ else if(method==='DELETE'){ws.delete(id);json={}}
+ else{json={...ws.get(id),...body.data,$updatedAt:String(++rev),$id:id,$permissions:body.permissions||ws.get(id)?.$permissions};ws.set(id,json)}
+ }
+ await r.fulfill({json:json||{},status})
+ })
+ await p.goto(url+path);await p.waitForSelector('body:not(.opening)')
+ return p
+}
+try{
+const p=await open('owner')
+console.log(await p.evaluate(()=>[membership,user?.name,document.querySelector('[role=note]').innerText]))
+for(const n of await p.evaluate(()=>navs.creator.map(i=>i[0])))await p.evaluate(n=>go(n),n)
+await p.evaluate(async()=>{
+ state.clients.push({id:'c1',name:'Client',email:'guest@example.org'})
+ for(const type of ['Contract','Quote','Invoice']){
+ const d=makeDoc(type,{client:'Client',date:today(),due:today(),notes:'Complete terms'},parseLines('Portrait | 1 | 125.30'));state.documents.push(d);if(type==='Invoice')issueInvoice(d);else d.status='Issued'}
+ state.galleries.push({id:'g1',title:'Test',client:'Client',media:[],links:[{mode:'view',route:crypto.randomUUID(),seed:randomHex(32),mediaIds:['a','b'],active:true,registered:true}]})
+ await save();acts.docPay(state.documents[2].id)
+})
+async function pay(amount,ref){
+ await p.fill('#f-amount',amount);await p.fill('#f-reference',ref);await p.click('#record-form button.primary');await p.evaluate(()=>pending)
+}
+await pay('25.10','receipt-a')
+assert.equal(await p.evaluate(()=>balance(state.documents[2])),100.2)
+await p.evaluate(()=>acts.docPay(state.documents[2].id));await pay('25','receipt-a')
+assert.equal(await p.evaluate(()=>balance(state.documents[2])),100.2)
+await pay('100.20','receipt-b')
+assert.equal(await p.evaluate(()=>state.documents[2].status),'Paid')
+console.log('Payments OK')
+await p.evaluate(()=>portalPanel('c1'))
+await p.locator('#portalSelection input').evaluateAll(all=>all.forEach(i=>i.checked=true))
+await p.click('#portalSelection button:first-of-type')
+await p.waitForSelector('#portalAddress')
+const {id,code}=await p.evaluate(()=>state.clients[0].portal)
+assert.equal((await execute('third',{action:'read',id})).responseStatusCode,403)
+const client=await open('guest','/?invite='+id)
+await client.fill('#portalCode',code);await client.click('#passwordGate button')
+await client.waitForSelector('article form')
+console.log('Forms',await client.locator('article h3').allTextContents())
+for(let n=0;n<3;n++){
+ const f=client.locator('article form').first()
+ await f.locator('[name=name]').fill('Client Name')
+ await f.locator('input[type=checkbox]').evaluateAll(all=>all.forEach(i=>i.checked=true))
+ await f.locator('button.primary').click()
+ await client.waitForFunction(n=>document.querySelectorAll('article form').length===n,2-n)
+}
+await p.evaluate(async()=>{close();go('replies');await acts.refreshReplies()})
+assert.equal(await p.locator('#responses article').count(),3)
+await p.locator('#responses article').first().locator('button').first().click();await p.evaluate(()=>pending)
+assert.equal(await p.evaluate(()=>state.documents[0].status),'Signed')
+console.log('Verified portal OK')
+await p.evaluate(async()=>{go('website');state.studio.site={slug:'test-site',theme:'Ivory'};state.portfolio.push({published:true,title:'Public'});await acts.publishSite()})
+const pub=await open('third','/?portfolio=test-site');await pub.waitForSelector('.showcase h2')
+assert.equal(await pub.textContent('h2'),'Public')
+await p.evaluate(async()=>{go('storage');await acts.requestPlan('Pro')})
+assert.equal((await execute('guest',{action:'admin'})).responseStatusCode,403)
+const a=await open('admin');await a.evaluate(async()=>{go('platform');await acts.loadPlans()});await a.click('#planRequests button');await a.waitForSelector('#planRequests td:text("Approved")')
+console.log('Website and plans OK')
+await p.evaluate(()=>acts.backup())
+await p.fill('input[name=pass]','test backup test example')
+const [d]=await Promise.all([p.waitForEvent('download'),p.click('#backupForm button')])
+await p.evaluate(()=>acts.checkBackup());await p.setInputFiles('input[name=copy]',await d.path());await p.fill('input[name=pass]','test backup test example');await p.click('#backupForm button');await p.waitForSelector('#backupForm p:text("Verified backup")')
+console.log('Backup OK')
+await p.evaluate(()=>{close();portalPanel('c1')});await p.click('#revokePortal');await p.waitForSelector('#portalAddress',{state:'detached'})
+assert.equal((await execute('guest',{action:'read',id})).responseStatusCode,403)
+assert.equal(errors.length,0);console.log('Revoke OK')
+}finally{await b.close()}
