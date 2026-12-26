@@ -1,0 +1,73 @@
+import {chromium} from "playwright-core";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--no-sandbox"]});
+try{
+ const p=await browser.newPage({viewport:{width:1280,height:870}});
+ const errors=[];
+ p.on("pageerror",e=>{errors.push(e.message);console.log(e.message)});
+ p.setDefaultTimeout(6000);
+ await p.route("**/v1/**",r=>r.fulfill({status:401,json:{}}));
+ const sample=await readFile(new URL("../dist/mark.webp",import.meta.url));
+ const photos=["Beach","Sunset"].map(title=>({name:title+".webp",mimeType:"image/webp",buffer:sample}));
+ await p.goto("http://localhost:8183/");
+ const ready=()=>p.waitForSelector("body:not(.opening)");
+ const complete=()=>p.waitForFunction(()=>document.querySelector("#transfer")?.textContent.includes("Upload complete"));
+ await ready();await p.evaluate(()=>go("galleries"));
+ await p.click("[data-act=newGallery]");
+ await p.fill("#f-title","Island wedding");
+ await p.fill("#newGroup","Ceremony");await p.click("#makeGroup");
+ await p.setInputFiles("#f-image",photos);
+ await p.waitForSelector("#sourceTiles article:nth-child(2) img");
+ await p.locator(".chooseCover").last().click();
+ await p.click("[data-look=Coast]");
+ await p.selectOption("#f-quality","High");
+ await p.fill("#f-welcome","Welcome to the wedding");
+ await p.selectOption("#f-albumSort","Group order");
+ if(process.env.REVIEW)await p.screenshot({path:"/tmp/create.png"});
+ await p.click("#createNow");
+ await complete();
+ await p.reload();await ready();
+ assert.deepEqual(await p.evaluate(()=>{
+   const g=state.galleries.find(x=>x.title==="Island wedding");
+   return [g.media.length,g.links.length,g.display.banner,g.display.welcome,g.albumSort,g.groups.length,
+     g.media.every(m=>m.groupId===g.groups[0].id&&m.quality==="High"),coverPhoto(g).name];
+ }),[2,0,"Split","Welcome to the wedding","Group order",1,true,"Sunset-high.webp"]);
+ await p.setViewportSize({width:390,height:844});
+ await p.evaluate(()=>{state.studio.site={slug:"testing",design:looks.Noir};go("portfolio")});
+ const baseline=await p.evaluate(()=>websiteData());
+ await p.click("[data-act=newPortfolio]");
+ assert.equal(await p.isChecked("#applySite"),false);
+ await p.fill("#f-title","Spice portraits");
+ await p.setInputFiles("#f-image",photos);
+ await p.check("#withGallery");
+ await p.click("[data-look=Grove]");
+ await p.locator(".chooseCover").last().click();
+ assert.equal(await p.evaluate(()=>$("#modal").scrollWidth<=$("#modal").clientWidth+1),true);
+ if(process.env.REVIEW)await p.screenshot({path:"/tmp/phonecreate.png"});
+ await p.click("#createNow");
+ await complete();
+ await p.reload();await ready();
+ assert.deepEqual(await p.evaluate(()=>websiteData()),baseline);
+ assert.deepEqual(await p.evaluate(()=>{
+   const g=state.galleries.find(x=>x.title==="Spice portraits"),works=state.portfolio.filter(x=>x.title.startsWith("Spice portraits"));
+   return [works.length,works.every(w=>!!w.image&&!w.published),g.shared,g.links.length,g.display.palette,coverPhoto(g).name];
+ }),[2,true,false,0,"Evergreen","Sunset.webp"]);
+ await p.evaluate(()=>{
+   user={$id:"mock-owner",email:"studio@example.invalid"};
+   window.saved=0;save=async()=>{saved++};
+   window.shared=[];
+   publishWaiting=async g=>{shared.push([g.count,g.links.map(l=>l.mode),g.links[0]?.amount,coverPhoto(g)?.name]);return ""};
+   storeOriginal=async f=>({id:uid(),name:f.name,type:f.type,size:f.size});
+   go("galleries");
+ });
+ await p.click("[data-act=newGallery]");
+ await p.fill("#f-title","Paid collection");await p.fill("#f-client","Mock client");
+ await p.setInputFiles("#f-image",photos);
+ await p.click(".startSharing summary");await p.check("[name=share_paid]");
+ await p.fill("#fee","25");await p.fill("#payInfo","Manual payment");
+ await p.click("#createNow");await complete();
+ assert.deepEqual(await p.evaluate(()=>shared),[[2,["paid"],25,"Beach.webp"]]);
+ assert.deepEqual(errors,[]);
+ console.log("Gallery creation, media, cover, groups, quality, private portfolio companion, reload, paid setup passed.");
+}finally{await browser.close()}

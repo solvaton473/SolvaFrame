@@ -1151,55 +1151,6 @@ async function lockGallery(action) {
     dialog.removeEventListener("cancel", block);
   }
 }
-function newCloudGallery(fields) {
-  modal(
-    "Create gallery",
-    '<form id="createGallery">' +
-      fields +
-      linkPicker({ media: [] }) +
-      '<p role="status" id="createStatus"></p><div class="actions"><button class="primary">Create gallery</button><button type="button" data-act="close">Cancel</button></div></form>',
-  );
-  bindPicker();
-  $("#createGallery").onsubmit = async (e) => {
-    e.preventDefault();
-    const d = Object.fromEntries(new FormData(e.target)),
-      status = $("#createStatus");
-    let g;
-    try {
-      if (!d.title.trim() || !d.client.trim())
-        throw Error("Enter a gallery title and client.");
-      if (dirty) throw Error("Finish saving the workspace first.");
-      g = {
-        id: uid(),
-        title: d.title.trim(),
-        client: d.client.trim(),
-        deliveryEmail: d.deliveryEmail?.trim() || "",
-        kind: d.kind,
-        notes: d.notes,
-        count: 0,
-        status: "Review",
-        shared: false,
-        approval: "Pending",
-        media: [],
-        links: await lockGallery(() => protectLinks(d)),
-      };
-      state.galleries.push(g);
-      const warning = await lockGallery(async () => {
-        await linkSave();
-        return publishWaiting(g, (t) => (status.textContent = t));
-      });
-      render();
-      if (g.links.length) sharePanel(g.id, warning);
-      else galleryView(g.id);
-    } catch (err) {
-      if (g) {
-        render();
-        sharePanel(g.id, err.message);
-      } else status.textContent = err.message;
-    }
-  };
-}
-
 // Optional Gmail authorization is confined to the owner's email panel.
 const gmailClientId =
   "556356895834-asoqub15psv0lqonkahhcmmt2ord6q86.apps.googleusercontent.com";

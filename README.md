@@ -1,4 +1,4 @@
-# SolvaFrame v1.4.0
+# SolvaFrame v1.5.0
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -95,3 +95,11 @@ Use Select on tiles, then open a photo to access the download menu. Choose the c
 In Portfolio choose Design portfolio. Upload a separate cover or select a published photo. Save the design and publish the page to update the public site.
 
 Run tests/collections.mjs and tests/gallery-display.mjs for organizer, cover, proof and download checks.
+
+## Create with media in 1.5.0
+
+Choose Create gallery. Add files or a folder, choose a cover, assign groups and select a display preset, file order and quality. Create & upload starts the existing batch uploader. You can also create an empty gallery. Sharing remains optional. Requested links for a batch wait until its transfers complete.
+
+Under Portfolio, choose Create portfolio or Add work to create one draft per photo. Multiple photos use resized portfolio previews. Enable the companion gallery for client delivery, video files and gallery quality controls. Its access is private by default. The portfolio design checkbox controls whether the design and selected cover also apply to your portfolio. Only published works appear on the public page after publishing.
+
+Run tests/create.mjs with the same local setup as the other browser tests. Paid sharing is simulated.

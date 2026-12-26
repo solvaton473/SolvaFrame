@@ -389,6 +389,7 @@ function save() {
     localStorage.setItem(key, JSON.stringify(db));
   } catch {
     toast("Browser storage is full; changes may not persist.");
+    return false;
   }
 }
 function studioSwitch(id) {
@@ -621,7 +622,7 @@ const views = {
     heading(
       "Portfolio",
       "Prepare a showcase for your studio.",
-      button("＋ Add work", "newPortfolio", "", "primary") + button("Design portfolio", "designSite") + button("Portfolio website","go","website"),
+      button(state.portfolio.length?"＋ Add work":"＋ Create portfolio", "newPortfolio", "", "primary") + button("Design portfolio", "designSite") + button("Portfolio website","go","website"),
     ) +
     filters(["Published", "Draft"]) +
     `<div class="grid three">${
@@ -1062,23 +1063,7 @@ const acts = {
   editBooking: (id) => bookingForm(id),
   cancelBooking: (id) =>
     mutate(() => (get("bookings", id).status = "Cancelled")),
-  newPortfolio: () =>
-    form(
-      "Add portfolio work",
-      field("title", "Title", "text", "", req) +
-        options("kind", "Category", "portrait", kinds) +
-        field("description", "Description", "textarea") +
-        field("image", "Photo (large images automatically resized)", "file"),
-      async (d) =>
-        state.portfolio.push({
-          id: uid(),
-          title: d.title,
-          kind: d.kind,
-          description: d.description,
-          published: false,
-          image: await portfolioImage(d.image),
-        }),
-    ),
+  newPortfolio: () => createCollection(true),
   togglePortfolio: (id) =>
     mutate(() => {
       let x = get("portfolio", id);
@@ -2158,30 +2143,14 @@ function galleryForm(id) {
       : "") +
     options("kind", "Category", g?.kind || "portrait", kinds) +
     field("notes", "Delivery instructions", "textarea", g?.notes || "");
-  if (user && !g) return newCloudGallery(fields);
-  form(g ? "Edit gallery" : "Create gallery", fields, (d) => {
+  if (!g) return createCollection(false,fields);
+  form("Edit gallery", fields, (d) => {
     if (!d.title.trim() || !d.client.trim())
       throw Error("Enter a title and client.");
-    if (g) {
-      if (hasLinks(g) && g.client !== d.client)
-        throw Error("Revoke the link before changing the client.");
-      if (g.client !== d.client)
-        Object.assign(g, {
-          shared: false,
-          status: "Review",
-          approval: "Pending",
-        });
-      Object.assign(g, d);
-    } else
-      state.galleries.push({
-        id: uid(),
-        ...d,
-        count: 0,
-        status: "Review",
-        shared: false,
-        approval: "Pending",
-        media: [],
-      });
+    if (hasLinks(g) && g.client !== d.client)
+      throw Error("Revoke the link before changing the client.");
+    if (g.client !== d.client) Object.assign(g, {shared:false,status:"Review",approval:"Pending"});
+    Object.assign(g,d);
   });
 }
 views.galleries = () => {

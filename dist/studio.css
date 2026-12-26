@@ -912,3 +912,48 @@ dialog.folioLight{background:#111;color:#fff;padding:16px 4vw;border:0;border-ra
 .albumLarge canvas{max-width:100%;max-height:60dvh;display:block;margin:auto}
 .media-proof img{cursor:zoom-in}
 @media(max-width:520px){.fileMenu select{order:-1;flex-basis:100%;width:100%}.fileMenu button{flex:1}.sf-strip button{padding:8px;font-size:12px}#sfLight{padding:8px}#groupList .albumTools input{flex-basis:100%}.sf-tools select{min-width:0}}
+
+/* Create collection */
+#modal:has(.newCollection){width:1080px;max-width:96vw;max-height:94dvh;padding:clamp(15px,2.5vw,32px);background:#191c20}
+.createColumns{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:clamp(18px,3vw,36px)}
+.createColumns section,.createColumns fieldset,.createColumns .field{min-width:0}
+.newCollection h3,.newCollection legend{font-size:17px;font-weight:650;padding:0;margin:6px 0}
+.newCollection fieldset:not(.link-options){border:0;padding:0;margin:0}
+.newCollection [hidden]{display:none!important}
+.newCollection small,.newCollection .muted{font-size:13px;color:#c0c2c6;line-height:1.5}
+.newCollection p{margin:9px 0;font-size:14px;overflow-wrap:anywhere}
+.newCollection footer{position:sticky;bottom:-1px;background:#191c20;padding:8px 0 3px;border-top:1px solid #ffffff25;z-index:5;margin-top:16px}
+.newCollection .actions{flex-wrap:wrap;gap:8px}
+.newCollection textarea{min-height:70px}
+.newCollection .form-grid{gap:0 12px}
+.newCollection .field:has(textarea){grid-column:1/-1}
+#sourceDrop{background:#22252a;border:1px dashed #b3976c;padding:24px 10px;text-align:center;border-radius:14px;display:grid;justify-items:center;gap:9px;margin-top:15px}
+#sourceDrop.over{outline:2px solid #ffcc73;background:#392e20}
+#sourceTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(135px,46%),1fr));gap:10px;max-height:50dvh;overflow:auto}
+#sourceTiles article{padding:8px;background:#23262b;border:1px solid #ffffff21;border-radius:10px;min-width:0}
+#sourceTiles .sourceArt{aspect-ratio:4/3;background:#111317;display:grid;place-items:center;overflow:hidden;border-radius:8px}
+#sourceTiles img{width:100%;height:100%;min-height:0;object-fit:cover;margin:0}
+#sourceTiles strong{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:13px;margin:7px 0}
+#sourceTiles :is(button,select){width:100%;font-size:12px;padding:8px;margin:3px 0}
+#sourceTiles article:has([aria-pressed=true]){border-color:#ffcd79}
+#sourceTiles [aria-pressed=true]{color:#ffcd79}
+#sourceTiles .discard{background:none;border:0;color:#edb3a7}
+#sourceWarning,#createStatus{color:#ffcf90}
+.setupDesign{margin-top:15px}
+.setupDesign .looks{margin:14px 0}
+.setupDesign .sf-sample .sampleBanner{min-height:140px}
+.setupDesign .sampleGrid{max-height:140px;overflow:hidden}
+.startSharing{margin:15px 0}
+.startSharing summary{cursor:pointer;font-weight:600}
+@media(max-width:760px){.createColumns{grid-template-columns:minmax(0,1fr)}.newCollection footer button{font-size:13px;padding:10px}.newCollection .looks button{padding:6px}}
+#modal:has(.newCollection){display:flex;flex-direction:column;overflow:hidden}
+#modal:not([open]):has(.newCollection){display:none}
+#modal-content:has(.newCollection){min-height:0;display:flex;flex-direction:column}
+.newCollection{min-height:0;display:flex;flex-direction:column}
+.newCollection .createColumns{overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 5px 8px 1px}
+.newCollection footer{position:static;flex:none;margin-top:8px}
+.newCollection .sf-sample{overflow-wrap:anywhere}
+.newCollection .sampleBanner small{color:inherit}
+.newCollection .sampleBanner h2{font-size:clamp(20px,2.5vw,28px)}
+.newCollection .sf-sample[data-banner="Compact"] .sampleBanner{min-height:85px}
+.newCollection .sf-sample[data-banner="Title only"] .sampleBanner{min-height:0}

@@ -29,7 +29,7 @@ async function preparePhoto(file,mode) {
   if(!extension)throw Error("Unsupported output. Try Original.");
   return new File([blob],file.name.replace(/\.[^.]+$/,"-"+mode.toLowerCase()+"."+extension),{type:blob.type});
 }
-function batchDialog(g) {
+function batchDialog(g,initial) {
   clearPreviews();
   modal("Upload media",`<section id="batchPanel">
     <div id="batchDrop"><strong>Drop files here or choose from your device</strong>
@@ -175,6 +175,8 @@ function batchDialog(g) {
           continue;
         }
         if(file!==source)record.quality=quality;
+        if(item.groupId)record.groupId=item.groupId;
+        if(item.cover)g.coverId=record.id;
         galleryMedia(g).push(record);
         Object.assign(g,{count:g.media.length,approval:"Pending",status:"Review",feedback:""});
         cursor++;done++;sent+=file.size;available-=file.size;completedBytes+=source.size;
@@ -192,6 +194,11 @@ function batchDialog(g) {
       const waiting=user&&linksOf(g).some(s=>s.route&&!s.active&&!s.cleanup&&!expiredLink(s));
       const notice=waiting?await publishWaiting(g,t=>msg.textContent=t):"";
       msg.textContent="Upload complete · "+byteLabel(sent)+" stored"+(notice?" · Check Manage links. "+notice:waiting?" · Gallery links ready.":"");
+      if(initial&&g.links?.length){
+        const manage=document.createElement("button");
+        manage.textContent="Manage links";manage.onclick=()=>sharePanel(g.id,notice);
+        back.after(manage);
+      }
     }catch(err){msg.textContent=err.message;}
     finally{
       queue=failed.concat(queue.slice(cursor));
@@ -206,6 +213,13 @@ function batchDialog(g) {
       budget();render();
     }
   };
+  if(initial){
+    queue=initial.files;
+    total=queue.reduce((n,item)=>n+item.file.size,0);
+    panel.querySelector('input[value="'+initial.quality+'"]').checked=true;
+    hint();refresh();
+    if(!start.disabled)start.click();
+  }
 }
 
 // Only the current studio reads originals. No private thumbnails enter a public portfolio.
