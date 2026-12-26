@@ -1633,6 +1633,15 @@ bookingForm = function (id, creatorId, selectedDate) {
             "Cancelled",
           ])
         : "") +
+      (b?.invitation
+        ? field(
+            "depositAgreement",
+            "Agreed deposit terms (required before confirmation)",
+            "textarea",
+            b.depositAgreement || "",
+          ) +
+          '<label class="agreement"><input type="checkbox" name="agreed"> The client and I agreed on this quote and these deposit terms.</label>'
+        : "") +
       (user
         ? options(
             "automation",
@@ -1692,6 +1701,19 @@ bookingForm = function (id, creatorId, selectedDate) {
         throw Error("Create a separate booking for a different client.");
       if (b?.source === "portfolio" && x.status === "Confirmed" && !x.amount)
         throw Error("Set the agreed session price before confirming.");
+      if (b?.invitation) {
+        x.depositAgreement = d.depositAgreement.trim();
+        if (["Confirmed", "Completed"].includes(status)) {
+          if (
+            !Number.isFinite(x.amount) ||
+            x.amount <= 0 ||
+            !x.depositAgreement ||
+            !d.agreed
+          )
+            throw Error("Confirm the agreed quote and deposit terms first.");
+          x.agreedAt = new Date().toISOString();
+        }
+      }
       bookingUpdate(b, x, d.automation);
       if (b) Object.assign(b, x);
       else state.bookings.push(x);

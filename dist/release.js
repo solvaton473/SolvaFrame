@@ -583,6 +583,7 @@ function emptyStudio(d) {
     d.activeStudio === "studio" &&
     Object.keys(d.workspaces).length === 1 &&
     w &&
+    !w.pilot &&
     !w.studio.booking &&
     !w.studio.site &&
     !w.studio.watermark &&
@@ -819,7 +820,12 @@ function showcase(data) {
   return (
     '<div class="showcase ' +
     color +
-    '"><div class="eyebrow">' +
+    '">' +
+    (data.booking?.inviteOnly &&
+    /^data:image\/webp;base64,/.test(data.items?.[0]?.image)
+      ? '<img class="pilotMark" src="' + esc(data.items[0].image) + '" alt="">'
+      : "") +
+    '<div class="eyebrow">' +
     esc(data.location) +
     "</div><h1>" +
     esc(data.name) +
@@ -836,6 +842,14 @@ function showcase(data) {
       : "") +
     '<div class="collection">' +
     data.items
+      .filter(
+        (item, i) =>
+          !(
+            data.booking?.inviteOnly &&
+            i === 0 &&
+            item.title === "Studio identity"
+          ),
+      )
       .map(
         (p) =>
           "<article>" +

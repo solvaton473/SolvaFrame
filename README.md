@@ -1,4 +1,4 @@
-# SolvaFrame v1.1.0
+# SolvaFrame v1.1.1
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -33,3 +33,9 @@ The booking_requests table is server-only. It has required varchar columns studi
 Deploy the dist directory as a static Appwrite Site. The studio-service function uses Node 22, verified Appwrite sessions, a private SF_ADMIN_EMAIL environment setting, users-only execution and rows.read and rows.write. Keep the studio_service table private with no client access. The showcases table permits verified creation with row security and individual published snapshots grant public reads. Both use a required mediumtext payload. Keep the original workspaces, gallery_links, client_portals, media bucket and expiry function intact.
 
 Serve dist on localhost port 8183. Run tests/integration.mjs with playwright-core available and CHROMIUM set to the browser executable. The test uses synthetic accounts, the deployed function source and simulated Appwrite storage. Test authentication providers and the administrator session separately in the target environment. Keep independent backups and periodically rehearse recovery. Do not log access codes or gallery URLs.
+
+## Invitation-only pilots
+
+Pilot studios see five single-use messages in their private booking setup. Each message carries a private link. Send each to one intended recipient and avoid public channels. Anyone who receives the link can use it after signing in. A submitted request consumes that invitation even if the studio declines it. A copied link remains valid until used or the studio pauses intake. The invitation panel tracks submissions, not message delivery.
+
+The client requests a time, then the studio reviews scope and prepares a quote. Set the agreed amount and record the deposit agreement before confirmation. No automatic charges, deposits or emails are sent. Keep backups private because they can contain unused invitation links.

@@ -602,3 +602,56 @@ body.opening .shell {
 .enquiry summary {
   cursor: pointer;
 }
+
+.passLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.showcase:has(.pilotMark) {
+  background: radial-gradient(
+    ellipse at top right,
+    #245044,
+    #0e2f27 50%,
+    #081f1b
+  );
+  min-height: 100vh;
+  padding: clamp(25px, 5vw, 76px) max(5%, calc((100% - 900px) / 2));
+}
+.pilotMark {
+  display: block;
+  float: right;
+  width: clamp(96px, 18vw, 190px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  margin: 0 0 20px 25px;
+}
+.pilotMark ~ .intake {
+  clear: both;
+  max-width: 100%;
+  background: #0a211df5;
+  border-color: #d4af3761;
+}
+.pilotMark ~ .intake a.contact {
+  color: #221d14;
+}
+.pilotMark ~ .collection:empty {
+  display: none;
+}
+@media (max-width: 610px) {
+  .pilotMark {
+    float: none;
+    margin: 0 auto 24px;
+    width: 124px;
+  }
+  .pilotMark ~ h1,
+  .pilotMark ~ .eyebrow,
+  .pilotMark ~ p {
+    text-align: center;
+  }
+}

@@ -85,7 +85,30 @@ export default async function ({ req, res }) {
         "/tablesdb/solvaframe/tables/workspaces/rows/" + studio,
       );
       check(workspace?.$permissions.includes('update("user:' + studio + '")'));
-      const config = JSON.parse(workspace.payload).workspaces.studio.studio;
+      const studioData = JSON.parse(workspace.payload).workspaces.studio;
+      const config = studioData.studio;
+      const restricted =
+        !!studioData.pilot ||
+        !!config.booking?.inviteOnly ||
+        !!offer?.inviteOnly;
+      let inviteIndex = -1;
+      if (restricted) {
+        const passes = studioData.pilot?.passes;
+        check(
+          typeof b.pass === "string" &&
+            /^[0-9a-f]{32}$/.test(b.pass) &&
+            Array.isArray(passes),
+        );
+        inviteIndex = passes.indexOf(b.pass);
+        if (inviteIndex < 0 || inviteIndex >= 5)
+          return send(
+            {
+              error:
+                "This invitation is unavailable. Ask the studio for a new link.",
+            },
+            403,
+          );
+      }
       check(
         config.publishedURL === b.slug &&
           config.booking?.open === true &&
@@ -140,16 +163,23 @@ export default async function ({ req, res }) {
           },
           400,
         );
-      const id = key("b", JSON.stringify([studio, uid, b.date]));
+      const id = key(
+        "b",
+        JSON.stringify(
+          restricted ? [studio, "pilot", b.pass] : [studio, uid, b.date],
+        ),
+      );
       if (await call(requests + "/" + id))
         return send(
           {
-            error:
-              "You already requested this studio for that date. Check My requests.",
+            error: restricted
+              ? "This invitation has already been used. Check My requests."
+              : "You already requested this studio for that date. Check My requests.",
           },
           409,
         );
       const payload = {
+        ...(restricted ? { invitation: inviteIndex + 1 } : {}),
         studioName: site.name,
         slug: b.slug,
         name: b.name.trim(),
@@ -217,6 +247,12 @@ export default async function ({ req, res }) {
               (b.status === "Reviewing" ? "Pending" : b.status),
         );
         if (b.status !== "Reviewing") {
+          if (record.invitation)
+            check(
+              booking.amount > 0 &&
+                !!booking.agreedAt &&
+                !!booking.depositAgreement?.trim(),
+            );
           check(
             typeof booking.service === "string" &&
               booking.service.length <= 150 &&

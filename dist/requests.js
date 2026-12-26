@@ -20,9 +20,74 @@ function packageList(offer) {
     "</p>"
   );
 }
+function pilotPanel() {
+  if (!user) return "";
+  const passes = db.workspaces[activeStudio].pilot?.passes;
+  if (!passes) return "";
+  const ready = state.studio.publishedURL && state.studio.booking?.open;
+  if (ready)
+    queueMicrotask(async () => {
+      const box = $("#pilotLinks");
+      if (!box) return;
+      try {
+        const used = new Set();
+        let offset = 0;
+        while (true) {
+          const { list, total } = await service("bookingInbox", { offset });
+          for (const item of list)
+            if (item.invitation) used.add(item.invitation);
+          offset += list.length;
+          if (!list.length || !Number.isFinite(total) || offset >= total) break;
+        }
+        if (!box.isConnected) return;
+        box.innerHTML = passes
+          .map(
+            (_, n) =>
+              '<div class="passLine"><b>Invitation ' +
+              (n + 1) +
+              "</b>" +
+              (used.has(n + 1)
+                ? pill("Used")
+                : button("Copy invitation", "copyPass", String(n))) +
+              "</div>",
+          )
+          .join("");
+      } catch {
+        box.textContent = "Could not check invitations. Refresh the page.";
+      }
+    });
+  return (
+    '<section class="card setup"><div class="eyebrow">Private pilot</div><h2>Five single-use invitations</h2><p>Copy one message per client. Anyone with the link and a verified account can use it once. A submitted request uses the invitation even if declined. Keep track of who received each link.</p><div id="pilotLinks">' +
+    (ready
+      ? "Checking availability…"
+      : "Open bookings and publish the page to use invitations.") +
+    "</div></section>"
+  );
+}
+acts.copyPass = async (n) => {
+  const token = db.workspaces[activeStudio].pilot?.passes[Number(n)];
+  if (!user || !token || !state.studio.publishedURL) return;
+  const link = siteURL(state.studio.publishedURL) + "#pass=" + token;
+  const message =
+    "You’re invited to request a photography session with " +
+    state.studio.name +
+    " in Grenada. Sign in with your email or Google, choose a session and suggest a time. We’ll agree on the quote and deposit before confirming. Please keep this single-use link private.\n\n" +
+    link;
+  try {
+    await navigator.clipboard.writeText(message);
+    toast("Invitation " + (Number(n) + 1) + " copied. Nothing was sent.");
+  } catch {
+    modal(
+      "Copy this private invitation",
+      '<textarea readonly rows="9">' + esc(message) + "</textarea>",
+    );
+    $("#modal-content textarea").select();
+  }
+};
 function requestSetup() {
   const x = state.studio.booking || {};
   return (
+    pilotPanel() +
     '<section class="card setup"><div class="eyebrow">Online bookings</div><h2>' +
     (x.open
       ? "Accept requests on your portfolio"
@@ -106,6 +171,7 @@ acts.manageIntake = () => {
           "List 1–12 services and provide terms of up to 600 characters.",
         );
       state.studio.booking = {
+        inviteOnly: !!db.workspaces[activeStudio].pilot,
         open: true,
         version: crypto.randomUUID(),
         terms: v.terms.trim(),
@@ -132,6 +198,9 @@ function requestSummary(x, studio = false) {
     " AST · " +
     (x.amount ? money(x.amount) : "Quote on request") +
     "</p>" +
+    (studio && x.invitation
+      ? "<p>Invitation " + esc(x.invitation) + "</p>"
+      : "") +
     (studio ? "<p>" + esc(x.email) + "</p>" : "") +
     '<p class="terms">' +
     esc(x.notes) +
@@ -144,6 +213,20 @@ function requestSummary(x, studio = false) {
 }
 async function visitorPanel(host, site, slug) {
   const offer = site.booking;
+  const slot = "sf-pass-" + slug;
+  const provided = /^#pass=([a-f0-9]{32})$/.exec(location.hash);
+  if (offer?.inviteOnly && provided) {
+    sessionStorage.setItem(slot, provided[1]);
+    window.history.replaceState(null, "", entry);
+  }
+  const pass = offer?.inviteOnly ? sessionStorage.getItem(slot) : null;
+  if (offer?.inviteOnly && !pass) {
+    host.innerHTML =
+      '<div class="eyebrow">Private pilot</div><h2>Sessions by invitation</h2>' +
+      packageList(offer) +
+      '<p>Open your personal invitation to request a time. Already submitted a request?</p><a class="contact" href="?requests=mine">View my requests ↗</a>';
+    return;
+  }
   host.innerHTML = requestsOnly
     ? '<div class="eyebrow">SolvaFrame</div><h2>Session requests</h2><div id="customerActions">Checking sign-in…</div>'
     : '<div class="eyebrow">Session requests</div><h2>Book a session</h2>' +
@@ -201,7 +284,7 @@ async function visitorPanel(host, site, slug) {
           field("start", "Preferred start (AST)", "time", "", req) +
           "</div>" +
           field("notes", "What are you planning? (optional)", "textarea") +
-          '<label class="agreement"><input type="checkbox" required> I have read the terms and agree to share my name, email and request with this studio for booking and follow-up.</label><p>Leave out sensitive information. One request per studio per date.</p><button class="primary">Send request</button><p role="status"></p></form><h3><a href="?requests=mine">My requests ↗</a></h3><div id="sent"></div>',
+          '<label class="agreement"><input type="checkbox" required> I have read the terms and agree to share my name, email and request with this studio for booking and follow-up.</label><p>Leave out sensitive information. Only submit once.</p><button class="primary">Send request</button><p role="status"></p></form><h3><a href="?requests=mine">My requests ↗</a></h3><div id="sent"></div>',
   );
   const f = $("#enquire");
   const history = async (offset = 0) => {
@@ -236,6 +319,7 @@ async function visitorPanel(host, site, slug) {
       const v = Object.fromEntries(new FormData(f));
       await service("bookSession", {
         slug,
+        pass,
         version: offer.version,
         consent: true,
         name: v.name,
@@ -245,6 +329,12 @@ async function visitorPanel(host, site, slug) {
         notes: v.notes,
       });
       f.reset();
+      if (pass) {
+        sessionStorage.removeItem(slot);
+        for (const node of f.querySelectorAll("input,textarea,select,button"))
+          node.disabled = true;
+        b.hidden = true;
+      }
       msg.textContent =
         "Request sent. Return to this page to check your status. Your time is not reserved yet.";
       await history();
@@ -363,6 +453,7 @@ async function loadInbox(offset = 0) {
               amount: record.amount,
               status: "Pending",
               source: "portfolio",
+              invitation: record.invitation,
             });
             await save();
             if (dirty)

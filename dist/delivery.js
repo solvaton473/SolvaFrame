@@ -2544,9 +2544,20 @@ function bookingAutomation(b, choice) {
           "\nScope and deliverables: [complete before issue]\nDelivery schedule: [complete before issue]\nPayment and cancellation terms: [complete before issue]\nUsage rights: [complete before issue]";
     const date = studioDate(),
       due = b.date > date ? b.date : date;
-    const d = makeDoc(type, { client: b.client, date, due, notes }, [
-      { description: service, qty: 1, unit: b.amount },
-    ]);
+    const d = makeDoc(
+      type,
+      {
+        client: b.client,
+        date,
+        due,
+        notes:
+          notes +
+          (b.depositAgreement
+            ? "\nAgreed deposit terms: " + b.depositAgreement
+            : ""),
+      },
+      [{ description: service, qty: 1, unit: b.amount }],
+    );
     d.bookingId = b.id;
     state.documents.unshift(d);
     if (type === "Invoice" && choice === "Issue invoice and draft contract")

@@ -28,12 +28,14 @@ globalThis.fetch = async (url, opt) => {
     body = JSON.parse(opt.body || "{}");
   if (id === "account")
     return Response.json(accounts[opt.headers["X-Appwrite-JWT"]]);
+  if (u.pathname.includes("/showcases/") || u.pathname.includes("/workspaces/"))
+    return Response.json(ws.get(id) || {}, { status: ws.has(id) ? 200 : 404 });
   if (opt.method === "GET" && id === "rows") {
     const q = JSON.parse(u.searchParams.get("queries[]"));
     return Response.json({
       rows: [...table.values()].filter((x) =>
         q.method === "equal"
-          ? q.values.includes(x.$id)
+          ? q.values.includes(x[q.attribute])
           : x.$id.startsWith(q.values[0]),
       ),
     });
@@ -228,6 +230,48 @@ try {
   const pub = await open("third", "/?portfolio=test-site");
   await pub.waitForSelector(".showcase h2");
   assert.equal(await pub.textContent("h2"), "Public");
+  await p.evaluate(async () => {
+    const w = db.workspaces[activeStudio];
+    w.pilot = {
+      passes: Array.from({ length: 5 }, () =>
+        crypto.randomUUID().replaceAll("-", ""),
+      ),
+    };
+    state.studio.booking = {
+      open: true,
+      inviteOnly: true,
+      terms: "Pilot",
+      services: [{ name: "Portrait", minutes: 60, cents: 0 }],
+      version: crypto.randomUUID(),
+    };
+    await save();
+    go("website");
+    await acts.publishSite();
+  });
+  await p.waitForSelector("#pilotLinks button");
+  assert.equal(await p.locator("#pilotLinks button").count(), 5);
+  const token = await p.evaluate(
+    () => db.workspaces[activeStudio].pilot.passes[0],
+  );
+  assert.ok(!ws.get("test-site").payload.includes(token));
+  await pub.reload();
+  await pub.waitForSelector("#intake h2");
+  assert.equal(await pub.locator("#enquire").count(), 0);
+  const guest = await open("third", "/?portfolio=test-site#pass=" + token);
+  await guest.waitForSelector("#enquire");
+  await guest.fill(
+    "#f-date",
+    new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+  );
+  await guest.fill("#f-start", "11:00");
+  await guest.check("#enquire input[type=checkbox]");
+  await guest.click("#enquire button");
+  await guest.waitForSelector("#sent .enquiry");
+  await p.evaluate(() => go("website"));
+  await p.waitForSelector("#pilotLinks .pill");
+  assert.equal(await p.locator("#pilotLinks button").count(), 4);
+  console.log("Invitation privacy, redemption and owner view passed");
+
   await p.evaluate(async () => {
     go("storage");
     await acts.requestPlan("Pro");
