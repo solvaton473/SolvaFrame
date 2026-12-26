@@ -1,4 +1,4 @@
-# SolvaFrame v1.1.5
+# SolvaFrame v1.1.6
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 

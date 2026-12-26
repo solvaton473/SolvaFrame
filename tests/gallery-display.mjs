@@ -1,4 +1,5 @@
 import {chromium} from "playwright-core";
+import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:["--no-sandbox"]});
 const url="http://localhost:8183/";
@@ -78,6 +79,7 @@ try {
     assert.ok(!data.payload.includes("friends"));
     const c=await b.newPage({viewport:{width:390,height:844}});
     c.setDefaultTimeout(5000);
+    await c.addInitScript(()=>Object.defineProperty(window,"showSaveFilePicker",{value:undefined}));
     c.on("pageerror",e=>problems.push(e.message));
     await c.route("**/v1/**",route=>{
       const path=new URL(route.request().url()).pathname;
@@ -87,6 +89,10 @@ try {
     await c.goto(href);
     if(mode==="paid"){
       await c.waitForSelector("#redeem");
+      assert.equal(await c.locator("#sfGrid").count(),0);
+      await c.fill("#passcode","0".repeat(32));
+      await c.click("#redeem button");
+      await c.waitForSelector('#unlockError:has-text("Could not unlock")');
       assert.equal(await c.locator("#sfGrid").count(),0);
       await c.fill("#passcode",code);
       await c.click("#redeem button");
@@ -106,9 +112,25 @@ try {
     }
     await c.click("#sfPicks");
     assert.equal(await c.locator("#sfGrid article:visible").count(),1);
+    if (mode==="paid" || mode==="download") {
+      const [download]=await Promise.all([c.waitForEvent("download"),c.click("#sfZip")]);
+      const archive=await readFile(await download.path());
+      assert.equal(archive.readUInt32LE(0),0x04034b50);
+      const length=archive.readUInt16LE(26);
+      // The third photo is the cover. Preserve its displayed number in the ZIP.
+      assert.equal(archive.subarray(30,30+length).toString(),"003-Photo 2");
+      const start=30+length+archive.readUInt16LE(28);
+      const original=await readFile(new URL("../dist/mark.webp",import.meta.url));
+      assert.deepEqual(archive.subarray(start,start+original.length),original);
+    }
     await c.locator(".sf-photo:visible").first().click();
     await c.waitForSelector("#slideArt img");
     await c.click("#slideClose");
+    await c.locator(".sf-heart:visible").first().click();
+    assert.ok(await c.isDisabled("#sfPlay"));
+    assert.ok(await c.isDisabled("#sfShare"));
+    await c.click("#sfAll");
+    assert.ok(await c.isEnabled("#sfPlay"));
     await c.close();
     console.log(mode,"OK");
   }

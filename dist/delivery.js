@@ -1970,7 +1970,7 @@ function zipName(name) {
     .slice(-62)
     .join("");
 }
-async function galleryZip(list, readPart, write, notify) {
+async function galleryZip(list, readPart, write, notify, numberFor = i => i + 1) {
   const table = Uint32Array.from({ length: 256 }, (_, i) => {
     for (let n = 0; n < 8; n++) i = i & 1 ? 0xedb88320 ^ (i >>> 1) : i >>> 1;
     return i >>> 0;
@@ -1994,7 +1994,7 @@ async function galleryZip(list, readPart, write, notify) {
       far = offset >= max;
     if (big || far) zip64 = true;
     const name = new TextEncoder().encode(
-      String(i + 1).padStart(3, "0") + "-" + zipName(item.name),
+      String(numberFor(i)).padStart(3, "0") + "-" + zipName(item.name),
     );
     const common = [
       ...u16(big || far ? 45 : 20),
@@ -2298,6 +2298,7 @@ async function openShared(fragment) {
         let sink;
         busy = true;
         writing++;
+        refresh();
         status.textContent = "Preparing download…";
         const buffers = [];
         try {
@@ -2327,6 +2328,8 @@ async function openShared(fragment) {
                   items.length +
                   " · " +
                   byteLabel(n)),
+              // Cover order and favourite filters must not renumber client proofs.
+              i => indices[i] + 1,
             );
           else await collect(items[0], write);
           if (sink) await sink.close();
@@ -2348,6 +2351,7 @@ async function openShared(fragment) {
         } finally {
           busy = false;
           writing--;
+          refresh();
         }
       }
       function paintHeart(button, i) {
@@ -2363,11 +2367,13 @@ async function openShared(fragment) {
         $("#sfPicks").setAttribute("aria-pressed", String(only));
         $("#sfAll").setAttribute("aria-pressed", String(!only));
         $("#sfShare").disabled = !picks.size;
+        $("#sfPlay").disabled = only && !picks.size;
         if (!proof) {
           $("#sfZip").textContent = only
             ? "Download favourites (.zip)"
             : "Download all (.zip)";
-          $("#sfZip").disabled = only && !picks.size;
+          $("#sfZip").disabled = busy || (only && !picks.size);
+          for (const button of grid.querySelectorAll(".sf-get")) button.disabled = busy;
         }
         $("#sfNone").hidden = !only || !!picks.size;
         for (const [i, node] of cards.entries()) {
@@ -2417,11 +2423,10 @@ async function openShared(fragment) {
               "Selection copied. Paste it into a message to the studio.";
           }
         } catch (e) {
-          if (e.name !== "AbortError")
-            download(
-              "favourites.txt",
-              new Blob([text], { type: "text/plain" }),
-            );
+          if (e.name !== "AbortError") {
+            download("favourites.txt", new Blob([text], { type: "text/plain" }));
+            status.textContent = "Send the downloaded favourites.txt file to your studio.";
+          }
         }
       };
       if (!proof) $("#sfZip").onclick = () => saveItems(filtered(), true);
@@ -2571,7 +2576,11 @@ async function openShared(fragment) {
       '</p><p class="muted">Payment is arranged directly with the studio. Verify the recipient before paying. Ask the sender for your unlock code after payment.</p><div class="field"><label for="passcode">Unlock code</label><input id="passcode" autocomplete="off" required></div><button class="primary">Unlock gallery</button><p role="status" id="unlockError"></p></form>';
     $("#redeem").onsubmit = async (e) => {
       e.preventDefault();
+      const form = e.currentTarget, submit = form.querySelector("button");
+      if (submit.disabled) return;
       const code = $("#passcode").value.trim().toLowerCase();
+      submit.disabled = true;
+      $("#unlockError").textContent = "Opening gallery…";
       try {
         if (!/^[a-f0-9]{32}$/.test(code)) throw Error();
         await show(await keyFor(code));
@@ -2579,6 +2588,8 @@ async function openShared(fragment) {
         if ($("#unlockError"))
           $("#unlockError").textContent =
             "Could not unlock. Check the code and your connection.";
+      } finally {
+        submit.disabled = false;
       }
     };
   } catch (e) {
