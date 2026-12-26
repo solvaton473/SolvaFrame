@@ -88,13 +88,20 @@ acts.loadActivity=async()=>{
 function mountWorkspace(){
  document.querySelector(".studioDock")?.remove();
  if(role!=="creator")return;
+ if(page==="overview"&&user){
+  $("#content").insertAdjacentHTML("beforeend",'<div class="actions"><button id="clientLink">Open a client gallery</button><a href="?requests=mine">My bookings &amp; purchases →</a></div>');
+  $("#clientLink").onclick=()=>{
+   modal("Open a client gallery",'<section class="clientEntry" style="display:block;padding:8px"><p>Use the account your studio invited. Opening a gallery leaves the workspace.</p>'+invitationForm()+'</section>');
+   bindInvitation();
+  };
+ }
  if(page==="shop"&&user)paintOrders($("#saleList"));
  if(page==="insights"){
   const el=$("#period");
   const show=(orders,warning)=>{
    if(!el.isConnected)return;
    el.onchange=()=>{ $("#galleryStats").replaceWith($("#galleryStats").cloneNode(false));cashReport(orders,warning)};
-   el.onchange();
+   cashReport(orders,warning);
   };
   if(user)orderRecords().then(o=>show(o,"")).catch(()=>show([],"Store unavailable. Only invoices are shown."));
   else show([],"Demo workspace · sample invoices only.");
@@ -117,4 +124,56 @@ acts.installStudio=async()=>{
 if(!portfolioSlug&&!requestsOnly&&!location.hash&&!location.search){
  document.head.insertAdjacentHTML("beforeend",'<link rel="manifest" id="studioManifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">');
  navigator.serviceWorker?.register("./sw.js").catch(()=>{});
+}
+
+// Only the public entry screen accepts pasted links. Keep secrets in the fragment.
+function galleryDestination(value){
+  const url=new URL(value.trim());
+  const trusted=url.origin===location.origin&&url.pathname===location.pathname||
+    url.origin==="https://solvaframe.appwrite.network"&&url.pathname==="/"||
+    url.origin==="https://solvaton473.github.io"&&url.pathname==="/SolvaFrame/";
+  if(!trusted||url.username||url.password||!/^#(?:recipient|share|gallery)=[a-f0-9-]{36}\.[a-f0-9]{64}(?:\/[a-z0-9-]{1,48})?$/.test(url.hash))throw Error();
+  return home+"?v=2.0.1"+url.hash;
+}
+function studioWelcome(){
+  if(user||invite||setupBookings||params.has("demo")||$("#welcomeStudio"))return;
+  const shell=$(".shell");
+  shell.hidden=true;
+  const welcome=document.createElement("main");welcome.id="welcomeStudio";
+  shell.before(welcome);
+  welcome.innerHTML=`
+    <div class="welcomeBar"><div><img src="mark.webp" alt="" width="52" height="42">Solva<span>Frame</span></div>
+    <button id="tourStudio">Explore demo</button></div>
+    <section class="welcomeFeature"><div><div class="eyebrow">For photographers &amp; filmmakers</div>
+    <h1>From first booking to final gallery.</h1>
+    <p>Quote a session, review favourites with your clients and deliver the finished work through private galleries.</p>
+    <button class="primary" id="enterStudio">Sign in or create a studio</button>
+    <small>Use Google or an email code.</small></div>
+    <img src="studio-session.webp" alt="A photographer framing a couple on a Caribbean beach" width="1672" height="941"></section>
+    <section class="clientEntry"><div><div class="eyebrow">For clients</div><h2>Open your gallery</h2>
+    <p>Follow the private link from your studio or paste it here. Use the email address your studio invited.</p>
+    <a href="?requests=mine">My bookings &amp; purchases →</a></div>
+${invitationForm()}</section>`;
+  $("#enterStudio").onclick=login;
+  $("#tourStudio").onclick=()=>go("overview");
+  bindInvitation();
+}
+function invitationForm(){
+ return `    <form id="openInvitation" autocomplete="off"><label for="privateURL">Private gallery link</label>
+    <div><input type="url" autocomplete="off" spellcheck="false" id="privateURL" placeholder="https://solvaframe.appwrite.network/…" required><button type="submit">Open gallery</button></div>
+    <small role="alert"></small></form>`;
+}
+function bindInvitation(){
+  $("#openInvitation").onsubmit=e=>{
+    e.preventDefault();
+    if(dirty||writing){$("#openInvitation [role=alert]").textContent="Wait for the studio to finish syncing.";return}
+    try{
+      const url=galleryDestination($("#privateURL").value);
+      $("#privateURL").value="";
+      if(location.href.split("#")[0]===url.split("#")[0]){history.replaceState(null,"",url);location.reload()}
+      else location.assign(url);
+    }catch{
+      $("#openInvitation [role=alert]").textContent="Paste the complete SolvaFrame gallery link, including everything after the # symbol.";
+    }
+  };
 }

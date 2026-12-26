@@ -449,6 +449,7 @@ async function openStudio() {
     $("#access").textContent = "Sign in";
     $("#access").disabled = false;
     $("#access").onclick = login;
+    studioWelcome();
     if (setupBookings) login();
     if (params.has("failed") || params.has("secret")) {
       login();
@@ -2483,7 +2484,7 @@ async function openShared(fragment) {
         if(!value)soundtrack?.pause();
         clearTimeout(timer);
         $("#slidePlay").textContent = running ? "Pause" : "Play";
-        if (value) timer = setTimeout(() => move(1), parseInt(style.tempo,10)*1000);
+        if (value && filtered().length>1) timer = setTimeout(() => move(1), parseInt(style.tempo,10)*1000);
       }
       async function display(i) {
         const seq = ++version,
@@ -2534,7 +2535,7 @@ async function openShared(fragment) {
         display(i);
       }
       $("#sfPlay").onclick = () => launch(filtered()[0], true);
-      if(menu)$("#slideArt").onclick=()=>{direct=true;menu.hidden=false;updateMenu(position,busy)};
+      if(menu)$("#slideArt").onclick=()=>{setRunning(false);direct=true;menu.hidden=false;updateMenu(position,busy)};
       $("#slideHeart").onclick = () => favourite(position);
       $("#slideClose").onclick = () => light.close();
       $("#slidePrev").onclick = () => move(-1);

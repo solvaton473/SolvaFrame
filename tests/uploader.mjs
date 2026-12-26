@@ -62,8 +62,11 @@ try{
  assert.equal(await p.evaluate(()=>galleryGet("trial").media.at(-1).quality),"Balanced");
  await p.evaluate(async()=>{
    const m=galleryGet("trial").media[0];
-   m.parts=[m.id,"tail"];m.partSize=Math.ceil(m.size/2);
-   await mediaWrite(m.id,sample.slice(0,m.partSize));await mediaWrite("tail",sample.slice(m.partSize));
+   // Build a separate multipart fixture before switching the live cover to it.
+   const partSize=Math.ceil(m.size/2);
+   await mediaWrite("head",sample.slice(0,partSize));await mediaWrite("tail",sample.slice(partSize));
+   galleryGet("trial").media[0]={...m,parts:["head","tail"],partSize};
+   render();
  });
  await p.click("#returnBatch");
  await p.waitForFunction(()=>document.querySelector(".media-proof img")?.naturalWidth>0);

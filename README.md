@@ -1,8 +1,16 @@
-# SolvaFrame v2.0.0
+# SolvaFrame v2.0.1
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
 The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created. Use fictional data for the public demo.
+
+## Public launch · 2.0.1
+
+The homepage separates studio access from the sample workspace. Choose **Explore demo** for sample data or **Sign in or create a studio** for saved work. Clients can open the original invitation or paste it into the homepage. Signed-in studios can also use **Open a client gallery** on Overview. The link stays in the browser fragment. Only paste a private link on a trusted device. Never publish a client link.
+
+Sign in with the invited email. For password-protected galleries enter the separate gallery password. Paid links also require the studio’s unlock code. Open a photo to see permitted download options. Tapping the slideshow photo pauses playback while choosing files. Proof-only links offer no download control. Ask the studio to replace expired or revoked links. Opening a previously saved copy cannot be prevented.
+
+The launch adds a Caribbean photography illustration, client order history navigation and tests in tests/launch.mjs. The browser tests for gallery handoff use simulated login. Real-account QA uses temporary accounts and generated sample assets. No automated reminders or payment processing are enabled. Publishing portfolios, enabling bookings and opening stores remain individual studio decisions.
 
 ## Studio 2.0
 

@@ -504,6 +504,7 @@ const get = (arr, id) => state[arr].find((x) => x.id === id);
 const ownerBooking = (b) => b.studioId === activeStudio;
 const ownInvoice = (i) => i.client === "Demo Client";
 function go(p) {
+  if($("#welcomeStudio")){$("#welcomeStudio").remove();$(".shell").hidden=false}
   if (!navs[role].some((n) => n[0] === p)) return;
   page = p;
   query = "";
