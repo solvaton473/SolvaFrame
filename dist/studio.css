@@ -1045,3 +1045,12 @@ body:has(.collectionPreview[open]){overflow:hidden}
 body:has(>main.sf-guest[data-palette=Rose]){background:#fff1ed}
 body:has(>main.sf-guest[data-palette=Sand]){background:#f5ebd9}
 body:has(>main.sf-guest[data-palette=Ocean]){background:#0b2337}
+#recipientSettings{border:1px solid #ffffff38;border-radius:12px;min-width:0;margin:16px 0;padding:14px}
+#recipientSettings legend{padding-inline:6px}
+#recipientSettings [hidden],#recipientSettings[hidden]{display:none}
+#recipientSettings input:not([type=checkbox]){width:100%;min-width:0}
+.gallerySession{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 5vw;background:#18181c;color:white;overflow-wrap:anywhere}
+.recipientGate{max-width:440px;margin:8vh auto;overflow-wrap:anywhere}
+.recipientGate h1{font-size:clamp(26px,5vw,40px)}
+.recipientGate form{display:grid;gap:12px;margin-top:22px}
+.recipientGate input{width:100%;min-width:0}

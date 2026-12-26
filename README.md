@@ -1,4 +1,4 @@
-# SolvaFrame v1.6.1
+# SolvaFrame v1.7.0
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
@@ -126,4 +126,12 @@ Save the design. To change existing gallery links, select the active link update
 
 ### Gallery access and preview fixes in 1.6.1
 
-The studio applies mixed rows when the gallery first opens and after filtering. Gallery links do not require an account. Anyone with a full view or download link can use it unless password protection is enabled or the link is expired or revoked. Paid photos also require the unlock code. Send passwords separately. Revocation prevents new visits and cannot recall copies already saved.
+The studio applies mixed rows when the gallery first opens and after filtering. Legacy gallery links created before 1.7.0 do not require an account. Anyone with a full view or download link can use it unless password protection is enabled or the link is expired or revoked. Paid photos also require the unlock code. Send passwords separately. Revocation prevents new visits and cannot recall copies already saved.
+
+### Private gallery delivery in 1.7.0
+
+New view, download and paid links require a verified Appwrite session for the invited client email. Signed-out visitors can request an email sign-in code. A separate gallery password is required by default. The studio may explicitly select email-only verification. Paid galleries still require their unlock code.
+
+Enter the invited email when creating links. Deliver passwords separately. Revoke and recreate a link to change the recipient, change a password or upgrade a legacy link. Existing links retain their original access rules, even after display changes. Revoking a link blocks new opens but cannot recall saved files.
+
+Deploy studio-service before the site. Keep gallery_links row security enabled and table permissions limited to verified creation. New directory rows grant direct access to the owner only. The galleryDirectory action checks the verified account against the stored invitation and returns only the encrypted directory and protection settings. Run tests/bookings.mjs, tests/gallery-login.mjs, tests/gallery-display.mjs and tests/create.mjs to check authorization, sign-in, legacy delivery and sharing defaults.

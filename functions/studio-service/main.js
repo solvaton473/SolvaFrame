@@ -63,6 +63,19 @@ export default async function ({ req, res }) {
       a = b.action,
       now = new Date().toISOString();
     check(typeof a === "string");
+    // Only the owner can read the underlying row directly. A recipient gets
+    // the encrypted directory, never the workspace, email or other links.
+    if (a === "galleryDirectory") {
+      check(typeof b.id === "string" && /^[a-f0-9-]{36}$/.test(b.id));
+      const row = await call("/tablesdb/solvaframe/tables/gallery_links/rows/" + b.id);
+      check(row && !row.$permissions.includes('read("any")'));
+      const link = JSON.parse(row.payload);
+      check(link.recipient === email && typeof link.data === "string");
+      if (link.until && link.until <= Date.now())
+        return send({error:"This link has expired."},410);
+      const {locked,until,data} = link;
+      return send({payload:JSON.stringify({locked,until,data})});
+    }
     const requests = "/tablesdb/solvaframe/tables/booking_requests/rows";
     const pageOwner = async (slug) => {
       check(typeof slug === "string" && /^[a-z0-9-]{3,35}$/.test(slug));

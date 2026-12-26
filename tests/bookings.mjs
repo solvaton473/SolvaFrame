@@ -38,6 +38,10 @@ globalThis.fetch = async (url, options) => {
       $permissions: acl,
       payload: JSON.stringify(pending),
     });
+  if (table === "gallery_links")
+    return Response.json({$permissions:['read("user:owner")'],payload:JSON.stringify({
+      recipient:"buyer@example.invalid",locked:true,until:id.startsWith("1")?1:0,data:"sealed"
+    })});
   assert.equal(table, "booking_requests");
   const b = JSON.parse(options.body || "{}");
   if (options.method === "POST") {
@@ -68,6 +72,11 @@ const run = (who, action, args = {}) =>
     },
     res: { json: (data, status) => ({ ...data, code: status }) },
   });
+const linkId="0".repeat(36);
+const directory=await run("client","galleryDirectory",{id:linkId});
+assert.deepEqual(JSON.parse(directory.payload),{locked:true,until:0,data:"sealed"});
+assert.equal((await run("other","galleryDirectory",{id:linkId,email:"buyer@example.invalid"})).code,403);
+assert.equal((await run("client","galleryDirectory",{id:"1".repeat(36)})).code,410);
 const request = {
   slug: "test",
   version: "unit",

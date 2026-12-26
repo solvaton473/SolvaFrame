@@ -72,7 +72,7 @@ function createCollection(portfolio,fields=""){
     bindPicker();
     // The creation tiles provide the cover for all requested links.
     $("#coverId").closest(".field").hidden=true;
-    $("#coverId").closest("details").querySelector("summary").textContent="Password & expiration";
+    $("#coverId").closest("details").querySelector("summary").textContent="Expiration";
     editor.addEventListener("invalid",e=>{const section=e.target.closest(".startSharing");if(section)section.open=true},true);
   }
   if(site)site.checked=!state.studio.site?.design&&!state.studio.publishedURL;

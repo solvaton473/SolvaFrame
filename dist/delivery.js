@@ -38,10 +38,10 @@ let membership = { plan: "Starter" },
   serviceReady = false;
 const params = new URLSearchParams(location.search);
 addEventListener("pageshow", (e) => {
-  if (e.persisted && user) location.reload();
+  if (e.persisted && (user || location.hash.startsWith("#recipient="))) location.reload();
 });
 addEventListener("storage", (e) => {
-  if (e.key === "sf-signout" && e.newValue && user && !dirty && !writing) {
+  if (e.key === "sf-signout" && e.newValue && (user || location.hash.startsWith("#recipient=")) && !dirty && !writing) {
     sessionStorage.removeItem(sessionKey);
     location.replace(home);
   }
@@ -588,8 +588,8 @@ async function unseal(blob, key, id) {
 }
 const linkUrl = (s) =>
   home +
-  "?v=0.8.0" +
-  (s.route ? "#share=" + s.route : "#gallery=" + s.root) +
+  (s.recipient ? "?v=1.7.0" : "?v=0.8.0") +
+  (s.recipient ? "#recipient=" + s.route : s.route ? "#share=" + s.route : "#gallery=" + s.root) +
   "." +
   (s.seed || s.key);
 const shareUsage = () =>
@@ -860,13 +860,15 @@ async function deriveDirectoryKey(seed, password, route) {
 async function protectLinks(data) {
   const choices = pickLinks(data);
   if (!choices.length) return choices;
-  const password = data.galleryPassword || "";
-  if (password && password.trim().length < 10)
+  const recipient = oneAddress(data.galleryRecipient || data.deliveryEmail || "").toLowerCase();
+  const password = data.emailOnly ? "" : data.galleryPassword || "";
+  if (!data.emailOnly && password.trim().length < 10)
     throw Error("Choose a password with at least 10 characters.");
   const until = data.expires ? Date.parse(data.expires) : 0;
   if (data.expires && (!Number.isFinite(until) || until <= Date.now()))
     throw Error("Choose a future expiration time.");
   for (const s of choices) {
+    s.recipient = recipient;
     s.seed = randomHex(32);
     s.until = until;
     s.locked = !!password;
@@ -914,13 +916,18 @@ function expiredLink(s) {
 function protectionFields(g) {
   const photos = g.media.filter((m) => m.type.startsWith("image/"));
   return (
-    '<details class="sf-options"><summary>Cover, password &amp; expiration</summary><div class="field"><label for="coverId">Cover photo</label><select name="coverId" id="coverId"><option value="">Gallery cover (automatic if unset)</option>' +
+    '<fieldset id="recipientSettings" disabled hidden><legend>Private access</legend>' +
+    (g.id ? field("galleryRecipient","Invited email","email",clientAddress(g),req) : '<p>Only the client email entered above can open these links.</p>') +
+    '<label><input type="checkbox" name="emailOnly" id="emailOnly"> Use verified email without a gallery password</label>' +
+    '<div class="field"><label for="galleryPassword">Gallery password</label><input id="galleryPassword" name="galleryPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="128" placeholder="At least 10 characters"></div>' +
+    '<small>Applies to all selected links. Send the password separately. Revoke and recreate links to change recipients or passwords.</small></fieldset>' +
+    '<details class="sf-options"><summary>Cover &amp; expiration</summary><div class="field"><label for="coverId">Cover photo</label><select name="coverId" id="coverId"><option value="">Gallery cover (automatic if unset)</option>' +
     photos
       .map(
         (m) => '<option value="' + esc(m.id) + '">' + esc(m.name) + "</option>",
       )
       .join("") +
-    '</select></div><div class="field"><label for="galleryPassword">Password (optional)</label><input id="galleryPassword" name="galleryPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" placeholder="At least 10 characters"></div><div class="field"><label for="expires">Expires at (local time, optional)</label><input type="datetime-local" id="expires" name="expires"></div><small>Applies to all links selected here. Save the password and send it separately. To reset it, revoke and recreate the link. Expiry blocks new opens. Already saved copies remain usable.</small></details>'
+    '</select></div><div class="field"><label for="expires">Expires at (local time, optional)</label><input type="datetime-local" id="expires" name="expires"></div><small>Expiry blocks new opens. Already saved copies remain usable.</small></details>'
   );
 }
 async function resolveDirectory(row, seed, route, guest) {
@@ -993,7 +1000,7 @@ function linkPicker(g) {
       )
       .join("") +
     '<p class="muted" id="proofHelp" hidden>Watermarked photos and silent clips up to 20 seconds. Video proofs require supported videos up to 500 MB. Screenshots are possible.</p>' +
-    '<p id="downloadHelp" hidden>Anyone with the download link gets the uploaded files for free, even if a separate paid link exists. Share it only with intended recipients.</p>' +
+    '<p id="downloadHelp" hidden>The verified recipient of a download link gets the uploaded files for free, even if a separate paid link exists. Share it only with intended recipients.</p>' +
     '<fieldset disabled hidden id="paidFields" style="padding:0;border:0"><p>Confirm payment yourself before sending the unlock code.</p><div class="field"><label for="fee">Price in EC$</label><input id="fee" name="share_fee" type="number" required min="0.01" max="999999" step="0.01"></div><div class="field"><label for="payInfo">Payment instructions</label><textarea required maxlength="600" name="share_info" id="payInfo" placeholder="How to pay and receive the code"></textarea></div></fieldset>' +
     '<p id="accessHint" class="muted" role="status"></p>' +
     protectionFields(g) +
@@ -1004,14 +1011,21 @@ function bindPicker() {
   const box = $(".link-options");
   if (!box) return;
   const accessHint = () => {
-    const selected = box.querySelector("input[name^=share_][type=checkbox]:checked");
-    const hint = box.querySelector("#accessHint");
+    const selected = !!box.querySelector("input[name^=share_][type=checkbox]:checked");
+    const settings = $("#recipientSettings"), emailOnly = $("#emailOnly").checked;
+    settings.disabled = settings.hidden = !selected;
+    const password = $("#galleryPassword");
+    password.disabled = password.parentElement.hidden = emailOnly;
+    const email = box.closest("form").elements.deliveryEmail;
+    if (email) {
+      email.required = selected;
+      email.labels[0].textContent = selected ? "Invited client email (required)" : "Client email (optional)";
+    }
+    const hint = $("#accessHint");
     hint.hidden = !selected;
-    hint.textContent = !selected ? "" : box.querySelector("#galleryPassword").value
-      ? "Recipients need the link and password. Send them separately. Paid galleries also require an unlock code."
-      : "No sign-in required. Anyone with a view or download link can open it. Paid photos require an unlock code. Add a password below to protect the link.";
+    hint.textContent = emailOnly ? "The invited email must be verified. No gallery password."
+      : "The invited email and a separate gallery password are required.";
   };
-  box.querySelector("#galleryPassword").addEventListener("input",accessHint);
   box.onchange = (e) => {
     const all = box.querySelector("#allLinkModes"),
       modes = [...box.querySelectorAll("input[type=checkbox][name]")];
@@ -1073,7 +1087,7 @@ async function directoryData(g, s) {
   if (!s.seed) return { payload: data };
   if (s.until) data = await gate("seal", s.until, data);
   return {
-    payload: JSON.stringify({ locked: s.locked, until: s.until, data }),
+    payload: JSON.stringify({ recipient:s.recipient, locked:s.locked, until:s.until, data }),
   };
 }
 async function registerLink(g, s) {
@@ -1082,7 +1096,7 @@ async function registerLink(g, s) {
     await api(linkRows, "POST", {
       rowId: s.route,
       data,
-      permissions: [
+      permissions: s.recipient ? acl() : [
         'read("any")',
         ...acl().filter((p) => !p.startsWith("read")),
       ],
@@ -1090,7 +1104,7 @@ async function registerLink(g, s) {
   } catch (e) {
     if (e.code !== 409) throw e;
     const row = await api(linkRows + "/" + s.route);
-    if (!row.$permissions.includes(acl()[1]))
+    if (!row.$permissions.includes(acl()[1]) || (s.recipient && (row.$permissions.length!==3 || !acl().every(x=>row.$permissions.includes(x)))))
       throw Error("Link registration failed.");
     await api(linkRows + "/" + s.route, "PATCH", { data });
   }
@@ -1191,7 +1205,7 @@ function emailText(g, s, message) {
   const details = {
     view: "View watermarked previews. Original files are not included.",
     download:
-      "This link allows anyone who has it to download the uploaded files. Please keep it private.",
+      "This link allows downloads of the uploaded files. Please keep it private.",
     paid:
       "Price: EC$" +
       Number(s.amount).toFixed(2) +
@@ -1203,6 +1217,7 @@ function emailText(g, s, message) {
     intro,
     g.title + " · " + shareLabels[s.mode],
     details[s.mode],
+    s.recipient ? "Open this link with the verified email address that received this invitation." : "",
     s.locked
       ? "A password is required. The studio will send it separately."
       : "",
@@ -1352,7 +1367,7 @@ function emailPanel(g, s, custom) {
       '</p><p class="muted">' +
       warning +
       "</p>" +
-      field("mailTo", "Client email", "email", clientAddress(g), req) +
+      field("mailTo", "Client email", "email", s?.recipient || clientAddress(g), req) +
       field("mailSubject", "Subject", "text", title, req) +
       field("mailNote", "Personal message (optional)", "textarea", "") +
       '<details open><summary>Review email</summary><div class="mail-preview" id="mailPreview"></div></details><p id="mailState" role="status">Connect Gmail to send directly, or open a draft in your email app.</p><div class="actions"><button type="button" id="mailConnect">Connect Gmail</button><button class="primary" type="submit" id="mailSend" disabled>Send via Gmail</button><button type="button" id="mailApp">Open email app</button><button type="button" id="emailBack">Back to links</button></div></form>',
@@ -1370,6 +1385,7 @@ function emailPanel(g, s, custom) {
     busy = false,
     sent = false,
     authAttempt = 0;
+  recipient.readOnly = !!s?.recipient;
   subject.maxLength = 140;
   note.maxLength = 600;
   const compose = () =>
@@ -1387,7 +1403,7 @@ function emailPanel(g, s, custom) {
     if (dirty || (!custom && (!linksOf(g).includes(s) || s.cleanup)))
       throw Error("Check your gallery link and finish saving before sending.");
     return {
-      to: oneAddress(recipient.value),
+      to: s?.recipient || oneAddress(recipient.value),
       subject: subject.value.trim(),
       body: compose(),
     };
@@ -1651,7 +1667,8 @@ function sharePanel(id, warning = "") {
               .join("") +
             "</ol></details>"
           : "") +
-        (ready ? "<p>" + (s.locked ? "Password required" : "No password · Anyone with the link can open this page") +
+        (ready ? "<p>" + (s.recipient ? "Verified email · "+esc(s.recipient) : "Older link · No email check") +
+          (s.locked ? " · Password required" : " · No password") +
           (s.mode==="paid" ? " · Unlock code required for files" : "") + "</p>" : "") +
         (s.until
           ? "<p>Expires " + esc(new Date(s.until).toLocaleString()) + "</p>"
@@ -1706,7 +1723,7 @@ function sharePanel(id, warning = "") {
     "Gallery links",
     "<h3>" +
       esc(g.title) +
-      '</h3><p class="muted">Each link shares one snapshot. Later uploads stay private. To replace a snapshot, revoke its link and create another.</p><div class="actions"><button id="addFiles" class="primary">Upload media</button><button id="customizeLink">Customize display</button><button id="backGallery">Back to gallery</button></div><p id="linkMsg" role="status"></p>' +
+      '</h3><p class="muted">Revoke and recreate older links to require email verification. Each link shares one snapshot. Later uploads stay private. To replace a snapshot, revoke its link and create another.</p><div class="actions"><button id="addFiles" class="primary">Upload media</button><button id="customizeLink">Customize display</button><button id="backGallery">Back to gallery</button></div><p id="linkMsg" role="status"></p>' +
       cards +
       (picker
         ? '<form id="extraLinks">' +
@@ -1909,8 +1926,78 @@ async function galleryZip(list, readPart, write, notify, numberFor = i => i + 1)
   ]);
 }
 
+// The URL contains no address. Only a verified session can request a directory.
+async function recipientDirectory(route, guest) {
+  let account;
+  try {
+    account = await api("/account");
+  } catch (e) {
+    if (e.code !== 401) throw e;
+    sessionStorage.removeItem(sessionKey);
+  }
+  if (account) {
+    const bar = document.createElement("aside");
+    bar.className = "gallerySession";
+    bar.innerHTML = '<span></span><button type="button">Sign out</button>';
+    bar.querySelector("span").textContent = account.email;
+    guest.before(bar);
+    bar.querySelector("button").onclick = async e => {
+      if (!confirm("Sign out of SolvaFrame on this browser and close the gallery?")) return;
+      e.target.disabled = true;
+      try {
+        await api("/account/sessions/current","DELETE");
+      } catch (error) {
+        if (error.code !== 401) {
+          e.target.disabled = false;
+          alert("Could not sign out. Check your connection and retry.");
+          return;
+        }
+      }
+      sessionStorage.removeItem(sessionKey);
+      try {localStorage.setItem("sf-signout",crypto.randomUUID())} catch {}
+      location.reload();
+    };
+    try {
+      if (account.emailVerification) return await service("galleryDirectory",{id:route});
+    } catch (e) {
+      if (e.message === "This link has expired.") throw e;
+    }
+    guest.innerHTML = '<section class="card recipientGate"><h1>Gallery unavailable</h1><p>Check that you signed in with the invited email. To switch accounts, sign out above. If this is the right address, retry or ask the studio for a new link.</p><button>Retry</button></section>';
+    guest.querySelector("button").onclick = () => location.reload();
+    return;
+  }
+  guest.innerHTML = '<section class="card recipientGate"><div class="eyebrow">SolvaFrame · Private gallery</div><h1>Verify your email</h1><p>Use the address your studio invited. We’ll send a one-time sign-in code.</p><form id="recipientForm"><label for="inviteEmail">Invited email</label><input id="inviteEmail" type="email" autocomplete="email" required maxlength="254"><button class="primary">Send code</button></form><p role="status"></p></section>';
+  const form = guest.querySelector("form"), status = guest.querySelector("[role=status]");
+  let tokenUser;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    if (button.disabled) return;
+    button.disabled = true;
+    status.textContent = "Please wait…";
+    try {
+      if (!tokenUser) {
+        const email = oneAddress($("#inviteEmail").value);
+        const token = await api("/account/tokens/email","POST",{userId:"unique()",email});
+        tokenUser = token.userId;
+        form.innerHTML = '<label for="inviteCode">Code from your email</label><input id="inviteCode" autocomplete="one-time-code" inputmode="numeric" required><button class="primary">Verify and continue</button><button type="button" id="changeInvite">Change email or request another code</button>';
+        $("#changeInvite").onclick = () => location.reload();
+        status.textContent = "Use the latest code sent to " + email + ".";
+        $("#inviteCode").focus();
+      } else {
+        $("#changeInvite").disabled = true;
+        await api("/account/sessions/token","POST",{userId:tokenUser,secret:$("#inviteCode").value.trim()});
+        location.reload();
+      }
+    } catch (error) {
+      status.textContent = tokenUser ? "Could not verify. Check the latest code or request a new one." : "Could not send the code. Check the email and try again later.";
+      if (tokenUser) $("#changeInvite").disabled = false;
+    } finally {button.disabled = false}
+  };
+}
+
 async function openShared(fragment) {
-  const match = /^#(?:share|gallery)=([a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(
+  const match = /^#(?:share|gallery|recipient)=([a-f0-9-]{36})\.([a-f0-9]{64})$/.exec(
     fragment,
   );
   const guest = document.createElement("main");
@@ -1948,15 +2035,22 @@ async function openShared(fragment) {
     const readJSON = async (id, key) =>
       JSON.parse(new TextDecoder().decode(await read(id, key)));
     let rootId = match[1], sharedDisplay, sharedAlbum;
-    if (fragment.startsWith("#share=")) {
-      const response = await fetch(endpoint + linkRows + "/" + rootId, {
-        credentials: "omit",
-        headers: { "X-Appwrite-Project": project },
-        cache: "no-store",
-        referrerPolicy: "no-referrer",
-      });
-      if (!response.ok) throw Error();
-      const row = await response.json();
+    if (fragment.startsWith("#share=") || fragment.startsWith("#recipient=")) {
+      const privateLink = fragment.startsWith("#recipient=");
+      let row;
+      if (privateLink) {
+        row = await recipientDirectory(rootId,guest);
+        if (!row) return;
+      } else {
+        const response = await fetch(endpoint + linkRows + "/" + rootId, {
+          credentials: "omit",
+          headers: { "X-Appwrite-Project": project },
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+        });
+        if (!response.ok) throw Error();
+        row = await response.json();
+      }
       const { ref, until } = await resolveDirectory(
         row,
         match[2],
@@ -2917,6 +3011,7 @@ function availableRecords(c) {
   for (const g of state.galleries.filter(own)) {
     for (const s of linksOf(g)) {
       if (s.cleanup || expiredLink(s) || (s.route && !s.registered)) continue;
+      if(s.recipient && s.recipient !== c.email?.trim().toLowerCase()) continue;
       const label = shareLabels[s.mode];
       items.push({
         id: "g-" + (s.route || s.root),
@@ -2931,6 +3026,7 @@ function availableRecords(c) {
               ? s.mediaIds?.length || 0
               : 0,
           href: linkUrl(s),
+          verifiedEmail: !!s.recipient,
           locked: !!s.locked,
           expires: s.until || 0,
         },
@@ -3374,6 +3470,7 @@ function renderPortal(host, data) {
           esc(g.title) +
           "</strong><p>" +
           esc(g.access) +
+          (g.verifiedEmail ? " · Verified email" : "") +
           (g.locked ? " · Password required" : "") +
           "</p></div>" +
           (g.expires && g.expires <= Date.now()

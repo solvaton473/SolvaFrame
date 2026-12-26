@@ -69,10 +69,13 @@ try{
  await p.fill("#f-title","Paid collection");await p.fill("#f-client","Mock client");
  await p.setInputFiles("#f-image",photos);
  await p.click(".startSharing summary");await p.check("[name=share_paid]");
- assert.match(await p.innerText("#accessHint"),/No sign-in/);
- await p.click(".sf-options summary");await p.fill("#galleryPassword","QA example only");
- assert.match(await p.innerText("#accessHint"),/link and password/);
- await p.fill("#galleryPassword","");
+ assert.match(await p.innerText("#accessHint"),/password are required/);
+ assert.equal(await p.locator("#galleryPassword").evaluate(el=>el.required&&!el.disabled),true);
+ await p.fill("#f-deliveryEmail","Client@example.invalid");
+ await p.check("#emailOnly");
+ assert.equal(await p.locator("#galleryPassword").isDisabled(),true);
+ await p.uncheck("#emailOnly");
+ await p.fill("#galleryPassword","QA example only");
  await p.fill("#fee","25");await p.fill("#payInfo","Manual payment");
  await p.click("#createNow");await complete();
  assert.deepEqual(await p.evaluate(()=>shared),[[2,["paid"],25,"Beach.webp"]]);

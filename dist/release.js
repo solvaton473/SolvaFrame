@@ -1093,7 +1093,7 @@ if (requestsOnly) {
 } else if (params.has("portfolio")) publicSite(params.get("portfolio"));
 else if (location.hash.startsWith("#portal="))
   openPortal(location.hash.slice(8));
-else if (/^#(gallery|share)=/.test(location.hash)) openShared(location.hash);
+else if (/^#(gallery|share|recipient)=/.test(location.hash)) openShared(location.hash);
 else {
   render();
   $(".shell").inert = true;
