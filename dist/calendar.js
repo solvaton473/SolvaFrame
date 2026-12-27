@@ -9,7 +9,7 @@ function saveSession(b){
   modal("Add to calendar",'<h3>'+esc(b.service)+'</h3><p>'+esc(dateStr(b.date)+" · "+b.start+"–"+b.end)+' · Grenada (UTC−4)</p>'+
     '<div class="actions"><a class="calLink" target="_blank" rel="noreferrer" href="'+esc(google.href)+'">Google Calendar ↗</a><button id="calFile">Apple Calendar / .ics</button></div>'+
     '<p class="muted">This saves a one-time copy with the service name and time. If the booking changes, update your copy. Skip this step if you already subscribe.</p>');
-  $("#calFile").onclick=()=>downloadSession(b);
+  $("#calFile").onclick=()=>{downloadSession(b);toast("Calendar file prepared. Open it to add the event.","success")};
 }
 views.calendar=()=>{
   const [y,m]=calMonth.split("-").map(Number),last=new Date(y,m,0).getDate();
@@ -68,7 +68,7 @@ async function setCalendarLink(provider,remove){
     const next={...before};
     if(remove)delete next[provider];else next[provider]={hash};
     if(Object.keys(next).length)db.calendarFeeds=next;else delete db.calendarFeeds;
-    await save();
+    await save(null);
     if(dirty)throw Error();
   }catch{
     if(before)db.calendarFeeds=before;else delete db.calendarFeeds;
@@ -76,7 +76,7 @@ async function setCalendarLink(provider,remove){
   }finally{
     buttons.forEach(b=>b.disabled=false);$("#modal").removeEventListener("cancel",block);
   }
-  if(remove){acts.calendarLinks();$("#calNotice").textContent=name+" disconnected.";render();return}
+  if(remove){acts.calendarLinks();$("#calNotice").textContent=name+" disconnected.";toast(name+" disconnected.","success");render();return}
   const url=new URL("https://solvaframe-calendar.appwrite.network/feed");
   url.search=new URLSearchParams({s:user.$id,app:provider,key:secret});
   const apple=provider==="apple";
@@ -86,7 +86,7 @@ async function setCalendarLink(provider,remove){
   const input=$("#feedAddress");input.value=url.href;
   $("#launchCalendar").href=apple?url.href.replace(/^https:/,"webcal:"):"https://calendar.google.com/calendar/u/0/r/settings/addbyurl";
   $("#copyFeed").onclick=async()=>{
-    try{await navigator.clipboard.writeText(input.value);$("#copyResult").textContent="Copied."}
+    try{await navigator.clipboard.writeText(input.value);$("#copyResult").textContent="Copied.";toast("Private calendar link copied.","success")}
     catch{input.select();$("#copyResult").textContent="Select Copy on your device."}
   };
 }

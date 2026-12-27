@@ -10,7 +10,7 @@ try{
  await p.route("**/v1/**",r=>r.fulfill({status:401,json:{}}));
  const sample=await readFile(new URL("../dist/mark.webp",import.meta.url));
  const photos=["Beach","Sunset"].map(title=>({name:title+".webp",mimeType:"image/webp",buffer:sample}));
- await p.goto("http://localhost:8183/");
+ await p.goto(process.env.SF_PUBLIC||"http://localhost:8183/");
  const ready=()=>p.waitForSelector("body:not(.opening)");
  const complete=()=>p.waitForFunction(()=>document.querySelector("#transfer")?.textContent.includes("Upload complete"));
  await ready();await p.evaluate(()=>go("galleries"));
@@ -83,6 +83,14 @@ try{
  assert.ok(await p.isVisible("#galleryPassword"));
  assert.match(await p.innerText("#createStatus"),/Gallery password/);
  await p.fill("#galleryPassword","QA example only");
+ await p.click(".showGalleryPassword");
+ assert.equal(await p.getAttribute("#galleryPassword","type"),"text");
+ await p.click(".showGalleryPassword");
+ assert.equal(await p.getAttribute("#galleryPassword","type"),"password");
+ await p.check('[name=expiryMode][value=date]');
+ assert.ok(await p.inputValue('[name=expires]'));
+ await p.check('[name=expiryMode][value=none]');
+ assert.ok(await p.isDisabled('[name=expires]'));
  await p.click("#createNow");await complete();
  assert.deepEqual(await p.evaluate(()=>shared),[[2,["paid"],25,"Beach.webp"]]);
  await p.setInputFiles("#batchFiles",photos[0]);

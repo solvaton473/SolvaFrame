@@ -127,3 +127,34 @@ input,textarea,select{background-color:#0d1c1a;border-color:#3b534d;color:var(--
 .calBar h2{font-variant-numeric:tabular-nums}
 .calJump{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 .calJump input{width:auto;padding:8px}
+
+/* Action confirmations stay readable above mobile navigation and inside dialogs. */
+#toast:not([hidden]){
+ --signal:#aad8ea;display:flex;align-items:center;gap:10px;
+ position:fixed;inset:auto 18px calc(22px + env(safe-area-inset-bottom)) auto;
+ z-index:10000;width:max-content;max-width:min(450px,calc(100vw - 32px));
+ background:#102622;color:#fffcf2;border:1px solid #54756e;border-left:4px solid var(--signal);
+ padding:10px 10px 10px 14px;border-radius:14px;box-shadow:0 10px 36px #0006;
+ font:500 14px/1.45 system-ui,sans-serif;text-align:left;box-sizing:border-box;pointer-events:none
+}
+#toast[data-kind=success]{--signal:#98ecc2}
+#toast[data-kind=error]{--signal:#ffb2ac;background:#311e21;border-color:#ab6766}
+#toast[data-kind=warning]{--signal:#f4d296}
+#toast .noticeMark{display:grid;place-items:center;box-sizing:border-box;width:23px;height:23px;flex:none;border:1.5px solid currentColor;color:var(--signal);font-weight:800;border-radius:50%}
+#toast .noticeText{overflow-wrap:anywhere;min-width:0;max-height:28vh;overflow:auto}
+#toast button{pointer-events:auto;background:transparent;border:1px solid #ffffff50;color:inherit;min-width:34px;padding:6px;min-height:34px;font:inherit}
+#toast button:last-child{border:0;font-size:20px;line-height:1}
+#toast button:hover,#toast button:focus-visible{background:#ffffff22}
+#toast[data-kind=busy] .noticeMark{border-width:2px;border-right-color:transparent}
+@media(prefers-reduced-motion:no-preference){
+ #toast[data-kind=busy] .noticeMark{animation:sfWaiting .9s linear infinite}
+ @keyframes sfWaiting{to{transform:rotate(360deg)}}
+}
+@media(max-width:850px){
+ #toast:not([hidden]){inset:auto 14px calc(86px + env(safe-area-inset-bottom)) auto;gap:7px;padding:8px 7px 8px 10px;font-size:13px}
+ dialog #toast:not([hidden]){bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+#accessSummary{display:block;margin:6px 0;color:var(--muted);font-size:13px;line-height:1.5;font-weight:500}
+.startSharing{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+.startSharing summary{cursor:pointer;color:var(--gold)}
+.expiryField{grid-column:1/-1;min-width:0}.passwordChoices .expiryField input[type=datetime-local]{width:100%;height:auto;min-width:0;box-sizing:border-box}.showGalleryPassword{justify-self:start;margin-top:5px}

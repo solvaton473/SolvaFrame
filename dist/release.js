@@ -971,6 +971,7 @@ acts.publishSite = async () => {
   )
     return;
   try {
+    toast("Publishing portfolio…","busy");
     // Generate metadata-free public previews without changing private source images.
     for (const item of [...data.items,...(data.cover?[data.cover]:[])]) {
       if (!item.image) continue;
@@ -1002,9 +1003,10 @@ acts.publishSite = async () => {
     }
     state.studio.publishedURL = data.slug;
     if(state.studio.shop)state.studio.shop.published=data.shop?.version||"";
-    await save();
+    await save("Portfolio published.");
     render();
   } catch (e) {
+    toast("Portfolio publication failed. Check the page settings.","error");
     msg.textContent =
       "Could not publish. Check your verified account, page name and image sizes. " +
       e.message;
@@ -1023,7 +1025,7 @@ acts.removeSite = async () => {
     await api(showcasePath + "/" + encodeURIComponent(id), "DELETE");
     delete state.studio.publishedURL;
     if(state.studio.shop)delete state.studio.shop.published;
-    await save();
+    await save("Public portfolio removed. Your work remains in the studio.");
     render();
   } catch (e) {
     toast(e.message);

@@ -3,8 +3,14 @@ const linkMusic=new WeakMap();
 const DAY_MS=86400000;
 function deliveryPrefs(){return state.studio.deliveryPrefs || {}}
 function studioExpiry(){
-  const d=new Date(Date.now()+DAY_MS*(Number(deliveryPrefs().days)||30));
+  const days=Number(deliveryPrefs().days);
+  if(!days)return "";
+  const d=new Date(Date.now()+DAY_MS*days);
   return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+function expiryDefaults(){
+  const days=deliveryPrefs().days;
+  return options("days","Default expiry for new links (days)",days?String(days):"No expiration",["No expiration","1","3","7","14","30","60","90"]);
 }
 function cardRow(title,detail,actions=""){
   return '<div class="card v9-row"><div><strong>'+esc(title)+'</strong><p>'+esc(detail)+'</p></div><div class="actions">'+actions+'</div></div>';
@@ -19,7 +25,7 @@ views.brandkit=()=>{
   return heading("Studio branding","Customize your client-facing galleries, proofs and emails.",button("Edit branding","editBrand","","primary"))+
   '<div class="card brandSample">'+(safePicture(prefs)?'<img alt="" src="'+esc(prefs.image)+'">':"")+'<div><small>STUDIO IDENTITY</small><h2>'+esc(state.studio.name)+'</h2><p>'+esc(prefs.signature||"Thank you, "+state.studio.name)+'</p></div></div>'+
   cardRow("Photo proofs",(state.studio.watermark||"SOLVAFRAME")+" · "+(prefs.place||"Tiled")+" · "+(prefs.opacity||80)+"% opacity")+
-  cardRow("Private delivery","New links expire after "+(prefs.days||30)+" days by default. You can change the date when sharing.")+
+  cardRow("Private delivery",(prefs.days?"New links expire after "+prefs.days+" days by default.":"New links have no expiration by default.")+" You can change this when sharing.")+
   cardRow("Custom domain",brandedOrigin()!==home?"Connected · "+brandedOrigin():prefs.domain?"Pending setup · "+prefs.domain+" · The current address stays active until DNS, HTTPS and sign-in are configured.":"Save your preferred hostname for setup. Only verified domains can be used in links.")+
   '<p class="muted">New snapshots use the saved brand. Republish the portfolio for public changes. Existing deliveries keep their original files.</p>';
 };
@@ -34,7 +40,7 @@ acts.editBrand=()=>{
   options("place","Placement",d.place||"Tiled",["Tiled","Centre","Lower right","Lower left"])+
   options("opacity","Opacity (%)",String(d.opacity||80),["35","50","65","80","100"])+
   options("scale","Size",d.scale||"Medium",["Small","Medium","Large"])+
-  options("days","Default expiry (days)",String(d.days||30),["1","3","7","14","30","60","90"])+
+  expiryDefaults()+
   options("lead","Booking reminder (days before)",String(d.lead||2),["1","2","3","7"])+'</div>'+
   '<label><input type="checkbox" name="white" '+(d.white?"checked":"")+'> Use studio branding instead of SolvaFrame on delivered galleries and published portfolio</label>'+
   '<p role="status"></p><button class="primary">Save branding</button></form>');
@@ -55,8 +61,8 @@ acts.editBrand=()=>{
         image=c.toDataURL("image/webp",.88);
       }
       state.studio.watermark=v.mark.trim();
-      state.studio.deliveryPrefs={domain,image,white:!!v.white,place:v.place,opacity:+v.opacity,scale:v.scale,days:+v.days,lead:+v.lead,signature:v.signature.trim().slice(0,500),intro:v.intro.trim().slice(0,500)};
-      await save();close();render();toast(dirty?"Retry studio sync to save branding.":"Branding saved.");
+      state.studio.deliveryPrefs={domain,image,white:!!v.white,place:v.place,opacity:+v.opacity,scale:v.scale,days:Number(v.days)||0,lead:+v.lead,signature:v.signature.trim().slice(0,500),intro:v.intro.trim().slice(0,500)};
+      await save("Branding saved.");close();render();
     }catch(err){form.querySelector("[role=status]").textContent=err.message}
     finally{btn.disabled=false}
   };
@@ -123,7 +129,7 @@ async function devicePanel(){
 }
 acts.endSession=async id=>{
   if(!user||!confirm("Sign this device out of SolvaFrame?"))return;
-  try{await api("/account/sessions/"+encodeURIComponent(id),"DELETE");await devicePanel()}catch{toast("Could not end session. Refresh and retry.")}
+  try{await api("/account/sessions/"+encodeURIComponent(id),"DELETE");await devicePanel();toast("Session ended.","success")}catch{toast("Could not end session. Refresh and retry.")}
 };
 function rememberSignins(sessions){
   const key="sf-signins-"+user.$id;
@@ -207,7 +213,7 @@ function clientFeedback(guest,id,proof,list,picks,refresh){
     try{
       const photo=form.elements.photo.value;
       const r=await service("saveReview",{id,proof,decision,note,picks:[...picks],photo:photo===""?null:Number(photo)});
-      paint(r.thread);form.reset();status.textContent="Sent to the studio.";
+      paint(r.thread);form.reset();status.textContent="Sent to the studio.";toast(status.textContent,"success");
     }catch{status.textContent="Could not save. Check access and retry."}
     finally{controls.forEach(b=>b.disabled=false)}
   };
@@ -342,7 +348,7 @@ acts.archiveGallery=async id=>{
   const g=galleryGet(id);if(!g||role!=="creator")return;
   g.archived=!archiveEligible(g);g.restored=!g.archived;
   await save();render();
-  toast(g.archived?"Archived. Existing links keep their access settings.":"Restored to galleries. Expired links stay closed.");
+  if(!dirty)toast(g.archived?"Archived. Existing links keep their access settings.":"Restored to galleries. Expired links stay closed.","success");
 };
 acts.showArchive=()=>{
   modal("Archived galleries",'<p>Galleries whose links have all expired appear here automatically. Files stay in studio storage. Restoring does not reactivate a link.</p>'+

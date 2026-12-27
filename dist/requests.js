@@ -332,6 +332,7 @@ async function visitorPanel(host, site, slug) {
           try {
             await service("acceptBookingQuote", {id:item.id, version:item.quote.version});
             await history(offset);
+            toast("Quotation accepted. The studio will confirm your booking.","success");
           } catch(e) {
             btn.nextElementSibling.textContent = e.message;
             btn.disabled = false;
@@ -378,6 +379,7 @@ async function visitorPanel(host, site, slug) {
       }
       msg.textContent =
         "Request sent. Return to this page to check your status. Your time is not reserved yet.";
+      toast("Request sent. Your booking is awaiting confirmation.","success");
       await history();
     } catch (e) {
       msg.textContent =
@@ -453,6 +455,7 @@ async function loadInbox(offset = 0) {
       const change = async (status) => {
         await service("bookingDecision", { id: record.id, status });
         await loadInbox(offset);
+        toast(status==="Reviewing"?"Added to your calendar as pending.":"Client request updated · "+status+".","success");
       };
       if (!booking && record.status === "Requested") {
         add(
@@ -596,7 +599,8 @@ async function publishBookingStatus(x) {
       status: x.status === "Pending" ? "Reviewing" : x.status,
     });
     if ($("#incoming")) await loadInbox();
+    toast(x.quoteId?"Client booking and quotation updated.":"Client booking status updated.","success");
   } catch {
-    toast("Booking saved. Retry the client status from Booking inbox.");
+    toast("Booking saved. Retry the client status from Booking inbox.","warning");
   }
 }

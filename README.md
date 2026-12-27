@@ -1,8 +1,14 @@
-# SolvaFrame v2.0.4
+# SolvaFrame v2.0.5
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
 The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created.
+
+## Action feedback and gallery access · 2.0.5
+
+The studio shows a saving message while a workspace update is pending. Retry appears on failures. Check the Client portals warning if publication did not finish. Uploads report saved files, and favourites distinguish local selection from responses submitted to a studio.
+
+In Client galleries, choose Password & expiry for new link defaults. Each creator can require a password of their choice (10–128 characters) or choose No password. Each link can have a date and time in the creator’s device time zone or No expiration. New links use no expiry unless a default number of days is configured. Use Manage links → Password & expiry to change active links without changing their URLs. Leave a current password blank when only changing expiration. Shared invitations still require the verified recipient, and paid files still require an unlock code. Revoke links to withdraw access. Downloaded copies cannot be recalled.
 
 ## Calendar · 2.0.4
 
@@ -20,7 +26,7 @@ Required names are labelled during setup. If a field is invalid, the form identi
 
 [Manage client galleries](https://solvaframe.appwrite.network/?studio=galleries) with your verified studio account. The public demo and its role selector have been removed from the sign-in flow. Old browser-only samples remain local. They are never copied to a commercial studio automatically.
 
-Choose **Client galleries → Password settings** to set the default for future links. Choose **Sharing, passwords & paid access** while creating a gallery, or use **Manage links** on an existing gallery. Verified email is required in both modes. Paid links retain their unlock code. Existing verified links keep their settings until edited. Revoke and replace legacy links without email verification. Password changes affect future opens only.
+Choose **Client galleries → Password & expiry** to set the default for future links. Choose **Access, password, expiry & pricing** while creating a gallery, or use **Manage links** on an existing gallery. Verified email is required in both modes. Paid links retain their unlock code. Existing verified links keep their settings until edited. Revoke and replace legacy links without email verification. Password changes affect future opens only.
 
 [Client access](https://solvaframe.appwrite.network/?requests=mine) includes private gallery links, bookings and purchases. Clients can open the original invitation or paste it into the homepage. Signed-in studios can also use **Open a client gallery** on Overview. The link stays in the browser fragment. Only paste a private link on a trusted device. Never publish a client link.
 
@@ -165,7 +171,7 @@ The studio applies mixed rows when the gallery first opens and after filtering. 
 
 New view, download and paid links require a verified Appwrite session for the invited client email. Signed-out visitors can request an email sign-in code. A separate gallery password is required by default. The studio may explicitly select email-only verification. Paid galleries still require their unlock code.
 
-Enter the invited email when creating links. Deliver passwords separately. Revoke and recreate a link to change the recipient, change a password or upgrade a legacy link. Existing links retain their original access rules, even after display changes. Revoking a link blocks new opens but cannot recall saved files.
+Enter the invited email when creating links. Deliver passwords separately. Revoke and recreate a link to change the recipient or upgrade a legacy link. Existing links retain their original access rules, even after display changes. Revoking a link blocks new opens but cannot recall saved files.
 
 Deploy studio-service before the site. Keep gallery_links row security enabled and table permissions limited to verified creation. New directory rows grant direct access to the owner only. The galleryDirectory action checks the verified account against the stored invitation and returns only the encrypted directory and protection settings. Run tests/bookings.mjs, tests/gallery-login.mjs, tests/gallery-display.mjs and tests/create.mjs to check authorization, sign-in, legacy delivery and sharing defaults.
 

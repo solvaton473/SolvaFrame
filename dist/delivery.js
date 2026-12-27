@@ -99,11 +99,16 @@ function statusLine(msg, retry = false) {
   if (retry) {
     let b = document.createElement("button");
     b.textContent = "Retry";
-    b.onclick = sync;
+    b.onclick = () => sync();
     note.append(b);
   }
 }
-function sync() {
+let saveSequence=0;
+function sync(receipt="Changes saved.") {
+  const seq=++saveSequence;
+  const notify=!!receipt&&!writing;
+  if(notify)toast("Saving changes…","busy");
+  else if($("#toast").dataset.kind==="busy")dismissFeedback();
   dirty = true;
   const payload = JSON.stringify(db);
   statusLine("Saving…");
@@ -128,6 +133,10 @@ function sync() {
         refreshAlerts();
         if (payload === JSON.stringify(db)) {
           dirty = false;
+          if(seq===saveSequence){
+            if(portalErrors.size)toast("Studio saved. Some client portals did not update.","warning",()=>sync());
+            else if(notify)toast(receipt,"success");
+          }
           statusLine(
             portalErrors.size
               ? "Studio saved · portal publication failed. Check Client portals."
@@ -137,7 +146,12 @@ function sync() {
         }
       }
     })
-    .catch((e) => statusLine("Unsaved changes. " + e.message, true));
+    .catch((e) => {
+      if(seq!==saveSequence)return;
+      const message="Changes not confirmed. "+e.message;
+      statusLine("Unsaved changes. " + e.message, true);
+      toast(message,"error",()=>sync());
+    });
   return pending;
 }
 addEventListener("beforeunload", (e) => {
@@ -289,12 +303,12 @@ async function downloadOriginal(m) {
       if (target) await target.write(data);
       else blobs.push(data);
       bytes += data.size;
-      toast("Downloading " + byteLabel(bytes) + " of " + byteLabel(m.size));
+      toast("Downloading " + byteLabel(bytes) + " of " + byteLabel(m.size),"busy");
     }
     if (bytes !== m.size) throw Error("Missing file parts.");
     if (target) await target.close();
     else download(m.name, new Blob(blobs, { type: m.type }));
-    toast("Download complete.");
+    toast(target?"Download complete.":"File prepared for download.","success");
   } catch (err) {
     if (target) await target.abort().catch(() => {});
     if (err.name !== "AbortError") throw err;
@@ -944,15 +958,16 @@ function protectionFields(g) {
     (g.id ? field("galleryRecipient","Invited email","email",clientAddress(g),req) : '<p>Only the client email entered above can open these links.</p>') +
     '<div class="field"><label>Link label (optional)<input name="shareAlias" maxlength="48" placeholder="summer-portraits"></label></div>' +
     galleryChoices(state.studio.galleryEmailOnly!==true) +
-    '<div class="field"><label for="galleryPassword">Gallery password</label><input id="galleryPassword" name="galleryPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="128" placeholder="At least 10 characters"></div>' +
+    '<div class="field"><label for="galleryPassword">Gallery password</label><input id="galleryPassword" name="galleryPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="128" placeholder="Choose at least 10 characters"><button type="button" class="small showGalleryPassword" aria-pressed="false">Show password</button></div>' +
+    expiryOptions(studioExpiry()) +
     '<small>Applies to the selected links. Send any password separately. Paid access still requires an unlock code.</small></fieldset>' +
-    '<details class="sf-options"><summary>Cover &amp; expiration</summary><div class="field"><label for="coverId">Cover photo</label><select name="coverId" id="coverId"><option value="">Gallery cover (automatic if unset)</option>' +
+    '<details class="sf-options"><summary>Link cover</summary><div class="field"><label for="coverId">Cover photo</label><select name="coverId" id="coverId"><option value="">Gallery cover (automatic if unset)</option>' +
     photos
       .map(
         (m) => '<option value="' + esc(m.id) + '">' + esc(m.name) + "</option>",
       )
       .join("") +
-    '</select></div><div class="field"><label for="expires">Expires at (local time, optional)</label><input type="datetime-local" id="expires" name="expires"></div><small>Expiry blocks new opens. Already saved copies remain usable.</small></details>'
+    '</select></div></details>'
   );
 }
 async function resolveDirectory(row, seed, route, guest) {
@@ -1036,15 +1051,24 @@ function linkPicker(g,team=false) {
 function bindPicker() {
   const box = $(".link-options");
   if (!box) return;
-  $("#expires").value=studioExpiry();
+  bindExpiry(box);
   const accessHint = () => {
     const selected = !!box.querySelector("input[name^=share_][type=checkbox]:checked");
     const settings = $("#recipientSettings"), emailOnly = $("#emailOnly").checked;
+    const summary=$("#accessSummary");
+    if(summary){
+      const types=Object.keys(shareLabels).filter(mode=>box.querySelector("[name=share_"+mode+"]")?.checked);
+      const date=box.querySelector("[name=expires]");
+      summary.textContent=selected?types.map(mode=>shareLabels[mode]).join(" + ")+" · "+
+        (emailOnly?"No password":"Password required")+" · "+
+        (date.disabled?"No expiration":date.value?"Expires "+date.value.replace("T"," "):"Choose an expiry date"):
+        "Private · No links selected";
+    }
     settings.disabled = settings.hidden = !selected;
     const password = $("#galleryPassword");
     password.disabled = password.parentElement.hidden = emailOnly;
     password.required=!emailOnly;
-    if(emailOnly)password.value="";
+    if(emailOnly){password.value="";concealPassword(password)}
     const email = box.closest("form").elements.deliveryEmail;
     if (email) {
       email.required = selected;
@@ -1645,7 +1669,7 @@ acts.galleryDisplay = (id) => {
       });
       close();
       render();
-      toast(targets.length ? "Gallery display and active links updated." : "Display saved for future links.");
+      toast(targets.length ? "Gallery display and active links updated." : "Display saved for future links.","success");
     } catch (err) { status.textContent = err.message; }
   };
 };
@@ -1705,7 +1729,7 @@ function sharePanel(id, warning = "", team=false) {
           (s.mode==="paid" ? " · Unlock code required for files" : "") + "</p>" : "") +
         (s.until
           ? "<p>Expires " + esc(new Date(s.until).toLocaleString()) + "</p>"
-          : "") +
+          : "<p>No expiration</p>") +
         (ready
           ? '<input aria-label="' +
             esc(shareLabels[s.mode]) +
@@ -1719,7 +1743,7 @@ function sharePanel(id, warning = "", team=false) {
             i +
             '">Email client</button>'
           : "") +
-        (ready&&s.recipient&&s.seed&&s.registered?'<button type="button" class="small" data-edit-access="'+i+'">Password settings</button>':"") +
+        (ready&&s.recipient&&s.seed&&s.registered?'<button type="button" class="small" data-edit-access="'+i+'">Password &amp; expiry</button>':"") +
         (s.mode === "paid" && !s.cleanup
           ? "<p>EC$" +
             Number(s.amount).toFixed(2) +
@@ -1773,12 +1797,12 @@ function sharePanel(id, warning = "", team=false) {
   $("#customizeLink").onclick = () => acts.galleryDisplay(id);
   $("#backGallery").onclick = () => galleryView(id);
   $("#addFiles").onclick = () => batchDialog(g);
-  async function work(action) {
+  async function work(action,receipt="Gallery links updated.",noticeIsWarning=true) {
     if (dirty) {
       msg.textContent = "Finish saving the workspace first.";
       return;
     }
-    let result;
+    let result,failed=false;
     try {
       result = await lockGallery(async () => {
         const notice = await action((t) => (msg.textContent = t));
@@ -1786,10 +1810,12 @@ function sharePanel(id, warning = "", team=false) {
         return notice;
       });
     } catch (e) {
+      failed=true;
       result = e.message;
     }
     render();
-    sharePanel(id, result || "");
+    sharePanel(id, result || receipt);
+    if(!dirty)toast(result||receipt,failed?"error":result&&noticeIsWarning?"warning":"success");
   }
   for (const b of $("#modal").querySelectorAll("[data-email-link]"))
     b.onclick = () => emailPanel(g, list[b.dataset.emailLink]);
@@ -1799,6 +1825,7 @@ function sharePanel(id, warning = "", team=false) {
       try {
         await navigator.clipboard.writeText(input.value);
         msg.textContent = "Copied.";
+        toast("Copied to clipboard.","success");
       } catch {
         input.select();
         msg.textContent = "Select Copy on your device.";
@@ -1812,13 +1839,13 @@ function sharePanel(id, warning = "", team=false) {
         work(async (tick) => {
           tick("Removing this link…");
           await revokeOne(g, list[b.dataset.revoke]);
-        });
+        },"Gallery link revoked.");
     };
   for (const b of $("#modal").querySelectorAll("[data-release]"))
     b.onclick = () =>
       work(async () => {
         list[b.dataset.release].released = true;
-      });
+      },"Unlock code revealed. Send it separately.");
   for (const b of $("#modal").querySelectorAll("[data-retry]"))
     b.onclick = () =>
       work((tick) => publishWaiting(g, tick, [list[b.dataset.retry]]));
@@ -1839,7 +1866,7 @@ function sharePanel(id, warning = "", team=false) {
           delete g.link;
           await linkSave();
           return publishWaiting(g, tick, chosen);
-        });
+        },g.media.length?"Gallery links created. Share them with your client.":"Links created. Upload media to activate them.");
       } catch (err) {
         msg.textContent = err.message;
       }
@@ -2336,6 +2363,7 @@ async function openShared(fragment) {
             "Download prepared · " +
             items.length +
             (items.length === 1 ? " file" : " files");
+          toast(status.textContent,"success");
         } catch (e) {
           if (sink) await sink.abort().catch(() => {});
           status.textContent =
@@ -2380,9 +2408,11 @@ async function openShared(fragment) {
           localStorage.setItem(cacheKey, JSON.stringify([...picks]));
           status.textContent =
             "Favourites saved on this device. Share your selection with the studio.";
+          toast(picks.has(i)?"Added to favourites on this device.":"Removed from favourites on this device.","success");
         } catch {
           status.textContent =
             "Favourites are available only until you close this page.";
+          toast(status.textContent,"warning");
         }
         refresh();
         if (light.open && only && !picks.has(position)) {
@@ -2956,7 +2986,7 @@ Object.assign(acts, {
       return;
     }
     d.status = "Issued";
-    save();
+    save("Document issued.");
     render();
     viewDoc(id);
   },
@@ -2990,7 +3020,7 @@ Object.assign(acts, {
     d.status = "Void";
     const i = state.invoices.find((i) => i.id === id);
     if (i) i.status = "Void";
-    save();
+    save("Document voided.");
     render();
     viewDoc(id);
   },
@@ -3252,6 +3282,7 @@ function portalPanel(id) {
       try {
         await navigator.clipboard.writeText(value);
         msg.textContent = "Copied.";
+        toast("Copied to clipboard.","success");
       } catch {
         msg.textContent = "Copy the value manually.";
       }
@@ -3297,10 +3328,10 @@ function portalPanel(id) {
       });
       render();
       portalPanel(id);
-      if (!portalErrors.has(c.portal?.id))
-        $("#portalMessage").textContent = revoke
-          ? "Portal revoked."
-          : "Portal saved.";
+      if (!portalErrors.has(c.portal?.id)) {
+        $("#portalMessage").textContent = revoke ? "Portal revoked." : "Portal saved.";
+        toast($("#portalMessage").textContent,"success");
+      }
     } catch (e) {
       msg.textContent = e.message;
     }
@@ -3559,6 +3590,38 @@ function renderPortal(host, data) {
 }
 
 // A password is a second check. The recipient and paid release rules do not change.
+function localExpiry(ms){
+  const date=new Date(ms);
+  return new Date(ms-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+function expiryOptions(date){
+  return '<fieldset class="passwordChoices"><legend>Expiration (optional)</legend>'+
+    '<label><input type="radio" name="expiryMode" value="none" '+(!date?'checked':'')+'> No expiration</label>'+
+    '<label><input type="radio" name="expiryMode" value="date" '+(date?'checked':'')+'> Set date &amp; time</label>'+
+    '<div class="field expiryField"><span>Expires in your device’s local time</span><input aria-label="Expiration date and time" type="datetime-local" name="expires" value="'+esc(date)+'"></div>'+
+    '<small>Expiration blocks future opens. You can also revoke a link at any time.</small></fieldset>';
+}
+function concealPassword(input){
+  input.type="password";
+  const btn=input.parentElement.querySelector(".showGalleryPassword");
+  btn.textContent="Show password";btn.setAttribute("aria-pressed","false");
+}
+function bindExpiry(container){
+  const date=container.querySelector('[name=expires]');
+  const refresh=()=>{
+    const on=container.querySelector('[name=expiryMode]:checked').value==="date";
+    date.required=on;date.disabled=date.parentElement.hidden=!on;
+    if(on&&!date.value)date.value=localExpiry(Date.now()+7*86400000);
+  };
+  for(const radio of container.querySelectorAll('[name=expiryMode]'))radio.addEventListener("change",refresh);
+  const btn=container.querySelector(".showGalleryPassword");
+  btn.onclick=()=>{
+    const input=btn.parentElement.querySelector("input");
+    if(input.type==="text")return concealPassword(input);
+    input.type="text";btn.textContent="Hide password";btn.setAttribute("aria-pressed","true");
+  };
+  refresh();
+}
 function galleryChoices(locked){
   return '<fieldset class="passwordChoices"><legend>Gallery password</legend>'+
     '<label><input type="radio" name="galleryAccessMode" id="requirePassword" value="password" '+(locked?'checked':'')+'> Require a password</label>'+
@@ -3567,49 +3630,60 @@ function galleryChoices(locked){
 }
 acts.galleryDefaults=()=>{
   if(!user||role!=="creator")return;
-  form("Password settings",galleryChoices(state.studio.galleryEmailOnly!==true)+
+  form("Password & expiry",galleryChoices(state.studio.galleryEmailOnly!==true)+expiryDefaults()+
     '<p>Choose the default for new gallery links. You can override it when sharing. Existing links stay as they are.</p>',v=>{
     state.studio.galleryEmailOnly=v.galleryAccessMode==="email";
+    state.studio.deliveryPrefs={...deliveryPrefs(),days:Number(v.days)||0};
   });
 };
 function editLinkAccess(g,s,index,work){
   if(!user||role!=="creator"||!s.recipient||!s.seed||!s.registered||s.cleanup||expiredLink(s))return;
-  modal("Gallery password",'<p>'+esc(g.title)+' · '+esc(shareLabels[s.mode])+'</p><p>Invited email · '+esc(s.recipient)+'</p>'+
+  modal("Password & expiry",'<p>'+esc(g.title)+' · '+esc(shareLabels[s.mode])+'</p><p>Invited email · '+esc(s.recipient)+'</p>'+
     '<form id="editLinkAccess">'+galleryChoices(s.locked)+
-    '<div class="field"><label for="changedPassword">New gallery password</label><input type="password" autocomplete="new-password" minlength="10" maxlength="128" id="changedPassword" placeholder="At least 10 characters"></div>'+
+    '<div class="field"><label for="changedPassword">New gallery password</label><input type="password" autocomplete="new-password" minlength="10" maxlength="128" id="changedPassword" placeholder="Choose at least 10 characters"><button type="button" class="small showGalleryPassword" aria-pressed="false">Show password</button></div>'+
+    (s.locked?'<small>Leave the password blank to keep your current password when changing the expiration.</small>':"")+
+    expiryOptions(s.until?localExpiry(s.until):"")+
     '<p>The link stays the same. Changes apply to future opens only. Send any new password separately. Already opened galleries and saved copies are unaffected.'+
     (s.mode==="paid"?" The payment unlock code is still required.":"")+'</p>'+
     '<p id="linkMsg" role="alert"></p><div class="actions"><button class="primary">Save access</button><button type="button" id="cancelAccess">Cancel</button></div></form>');
   const f=$("#editLinkAccess"),pw=$("#changedPassword"),msg=$("#linkMsg");
+  bindExpiry(f);
   f.onchange=()=>{
-    pw.required=$("#requirePassword").checked;
-    pw.disabled=pw.parentElement.hidden=!pw.required;
-    if(pw.disabled)pw.value="";
+    const enabled=$("#requirePassword").checked;
+    pw.required=enabled&&!s.locked;
+    pw.disabled=pw.parentElement.hidden=!enabled;
+    if(pw.disabled){pw.value="";concealPassword(pw)}
   };
   f.onchange();
   $("#cancelAccess").onclick=()=>sharePanel(g.id);
   f.onsubmit=async e=>{
     e.preventDefault();
     const locked=$("#requirePassword").checked;
-    if(locked&&pw.value.trim().length<10){msg.textContent="Use at least 10 characters.";return}
-    if(!locked&&!s.locked)return sharePanel(g.id);
+    if(locked&&(!s.locked||pw.value)&&pw.value.trim().length<10){msg.textContent="Use at least 10 characters.";return}
+    const selected=f.elements.expires;
+    const until=selected.disabled?0:s.until&&selected.value===localExpiry(s.until)?s.until:Date.parse(selected.value);
+    if(!Number.isFinite(until)||(until&&until<=Date.now())){msg.textContent="Choose a future date and time.";return}
+    if(locked===s.locked&&!pw.value&&until===(s.until||0))return sharePanel(g.id);
     if(dirty||writing){msg.textContent="Finish syncing before changing access.";return}
-    if(!locked&&!confirm("Remove the password for this link? The invited email must still be verified."))return;
+    if(s.locked&&!locked&&!confirm("Remove the password for this link? The invited email must still be verified."))return;
+    if(s.until&&!until&&!confirm("Remove the expiration date? This link will work until revoked."))return;
     const value=pw.value;pw.value="";
     await work(async()=>{
       const path=linkRows+"/"+s.route;
       const [record,workspace]=await Promise.all([api(path),api(rows+"/"+user.$id)]);
       if(workspace.$updatedAt!==revision||linksOf(g)[index]!==s||expiredLink(s))throw Error("The gallery changed. Reload before editing.");
       const old=JSON.parse(record.payload);
-      if(old.recipient!==s.recipient||old.locked!==s.locked||old.reviewHash!==s.reviewHash||record.$permissions.length!==3||!acl().every(x=>record.$permissions.includes(x)))throw Error("Link settings changed. Reload before editing.");
-      const next={...s,locked,directoryKey:locked?await deriveDirectoryKey(s.seed,value,s.route):s.seed};
+      if((old.until||0)!==(s.until||0)||old.recipient!==s.recipient||old.locked!==s.locked||old.reviewHash!==s.reviewHash||record.$permissions.length!==3||!acl().every(x=>record.$permissions.includes(x)))throw Error("Link settings changed. Reload before editing.");
+      const next={...s,locked,until,directoryKey:!locked?s.seed:value?await deriveDirectoryKey(s.seed,value,s.route):s.directoryKey};
+      if(!next.directoryKey)throw Error("Enter a new password before updating this link.");
       const data=await directoryData(g,next);
       try{await api(path,"PATCH",{data})}
       catch(err){
         if((await api(path)).payload!==data.payload)throw err;
       }
-      s.locked=next.locked;s.directoryKey=next.directoryKey;
-      return locked?"Gallery password updated. Send it separately.":"Password removed. Verified email is still required.";
-    });
+      const removed=s.locked&&!locked;
+      Object.assign(s,{locked,directoryKey:next.directoryKey,until});
+      return value?"Gallery access updated. Send the new password separately.":removed?"Password removed. Verified email is still required.":until?"Expiration updated.":"Expiration removed.";
+    },"Password settings saved.",false);
   };
 }

@@ -12,8 +12,8 @@ acts.editTask=id=>{
   if(t)Object.assign(t,v);else (state.studio.tasks??=[]).push({...v,id:crypto.randomUUID(),done:false});
  });
 };
-acts.toggleTask=async id=>{const t=taskList().find(t=>t.id===id);if(t){t.done=!t.done;await save();render()}};
-acts.dropTask=async id=>{if(confirm("Delete this task?")){state.studio.tasks=taskList().filter(t=>t.id!==id);await save();render()}};
+acts.toggleTask=async id=>{const t=taskList().find(t=>t.id===id);if(t){t.done=!t.done;await save(t.done?"Task completed.":"Task reopened.");render()}};
+acts.dropTask=async id=>{if(confirm("Delete this task?")){state.studio.tasks=taskList().filter(t=>t.id!==id);await save("Task deleted.");render()}};
 acts.manageDelivery=()=>{close();go("galleries")};
 views.overview=()=>{
  if(role!=="creator")return legacyOverview();
@@ -133,7 +133,7 @@ function galleryDestination(value){
     url.origin==="https://solvaframe.appwrite.network"&&url.pathname==="/"||
     url.origin==="https://solvaton473.github.io"&&url.pathname==="/SolvaFrame/";
   if(!trusted||url.username||url.password||!/^#(?:recipient|share|gallery)=[a-f0-9-]{36}\.[a-f0-9]{64}(?:\/[a-z0-9-]{1,48})?$/.test(url.hash))throw Error();
-  return home+"?v=2.0.4"+url.hash;
+  return home+"?v=2.0.5"+url.hash;
 }
 function studioWelcome(){
   if(user||invite||$("#welcomeStudio"))return;

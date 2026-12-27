@@ -201,13 +201,14 @@ function batchDialog(g,initial) {
       const waiting=user&&linksOf(g).some(s=>s.route&&!s.active&&!s.cleanup&&!expiredLink(s));
       const notice=waiting?await publishWaiting(g,t=>msg.textContent=t):"";
       msg.textContent="Upload complete · "+byteLabel(sent)+" stored"+(notice?" · Check Manage links. "+notice:waiting?" · Gallery links ready.":"");
+      if(!dirty)toast(notice?"Files saved. Check Manage links.":done+(done===1?" file saved.":" files saved.")+(waiting?" Gallery links ready.":""),notice?"warning":"success");
       if(initial&&g.links?.length){
         const manage=document.createElement("button");
         manage.id="batchManage";manage.textContent="Manage links";
         manage.onclick=()=>sharePanel(g.id,notice);
         back.after(manage);
       }
-    }catch(err){msg.textContent=err.message;}
+    }catch(err){msg.textContent=err.message;if(!dirty)toast(err.message,"error");}
     finally{
       queue=failed.concat(queue.slice(cursor));
       busy=false;writing--;cross.disabled=back.disabled=false;pause.hidden=true;

@@ -166,8 +166,7 @@ acts.designSite=()=>{
     const v=values();
     if(v.logoId && v.logoId===v.featureId)return toast("Choose a different photo for the cover.");
     state.studio.site={...site,design:v,coverImage:cover};
-    await save();close();render();
-    toast(dirty?"Design unsaved. Check studio sync.":"Design saved. Publish the page when ready.");
+    await save("Design saved. Publish the page when ready.");close();render();
   };
 };
 acts.editWork=id=>{

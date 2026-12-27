@@ -129,7 +129,8 @@ try {
   await studio.check('[name=share_view]');
   assert.ok(await studio.isChecked("#emailOnly"));
   await studio.fill("#f-galleryRecipient","third@example.org");
-  await studio.evaluate(()=>$("#expires").value="");
+  assert.equal(await studio.isChecked('[name=expiryMode][value=none]'),true);
+  assert.ok(await studio.isDisabled('[name=expires]'));
   await studio.click("#extraLinks .primary");
   await studio.waitForSelector("[data-edit-access]");
   const info=()=>studio.evaluate(()=>{const l=state.galleries[0].links[0];return [l.route,l.locked,l.recipient,linkUrl(l)]});
@@ -144,6 +145,26 @@ try {
     assert.deepEqual(await info(),[route,requirePass,recipient,href]);
     assert.equal(JSON.parse(ws.get(route).payload).locked,requirePass);
     assert.ok(!ws.get('guest').payload.includes("Sample phrase 2026"));
+    if(requirePass){
+      // The expiry function is remote. Exercise its contract without contacting it in this test.
+      await studio.evaluate(()=>{gate=async(op,until,data)=>{if(op!=="seal"||until<=Date.now())throw Error();return data}});
+      const key=await studio.evaluate(()=>state.galleries[0].links[0].directoryKey);
+      for(const mode of ["date","none"]){
+        await studio.click("[data-edit-access]");
+        await studio.check('[name=expiryMode][value='+mode+']');
+        if(mode==="date"){
+          await studio.fill("[name=expires]","2020-01-01T09:00");
+          await studio.click("#editLinkAccess .primary");
+          assert.match(await studio.innerText("#linkMsg"),/future/);
+          await studio.evaluate(()=>{document.querySelector("[name=expires]").value=localExpiry(Date.now()+7*86400000)});
+        }
+        await studio.click("#editLinkAccess .primary");
+        await studio.waitForSelector("[data-edit-access]");
+        assert.equal(!!JSON.parse(ws.get(route).payload).until,mode==="date");
+        assert.equal(await studio.evaluate(()=>state.galleries[0].links[0].directoryKey),key);
+        assert.deepEqual(await info(),[route,true,recipient,href]);
+      }
+    }
     const clientPage=await open("third","/?requests=mine");
     await clientPage.waitForSelector("#privateURL");
     await clientPage.evaluate(({payload,route,href})=>{

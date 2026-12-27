@@ -382,13 +382,13 @@ for (let k of privateKeys)
       db.workspaces[activeStudio][k] = v;
     },
   });
-function save() {
+function save(receipt) {
   db.activeStudio = activeStudio;
-  if (user) return sync();
+  if (user) return sync(receipt);
   try {
     localStorage.setItem(key, JSON.stringify(db));
   } catch {
-    toast("Browser storage is full; changes may not persist.");
+    toast("Browser storage is full. Changes may not persist.","error");
     return false;
   }
 }
@@ -437,12 +437,52 @@ function registerStudio() {
     },
   );
 }
-function toast(t) {
-  $("#toast").textContent = t;
-  $("#toast").hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($("#toast").hidden = true), 3500);
+// Dialogs sit above the page. Keep feedback inside the active interaction.
+function placeFeedback(){
+  const box=$("#toast");
+  if(!box)return;
+  const host=[...document.querySelectorAll("dialog[open]")].at(-1)||document.body;
+  if(box.parentElement!==host)host.append(box);
 }
+function dismissFeedback(){
+  clearTimeout(toastTimer);
+  const box=$("#toast");
+  box.hidden=true;box.replaceChildren();
+}
+function toast(text,kind="info",retry){
+  const box=$("#toast");
+  clearTimeout(toastTimer);
+  placeFeedback();
+  box.dataset.kind=kind;
+  box.setAttribute("role",kind==="error"?"alert":"status");
+  box.setAttribute("aria-atomic","true");
+  const mark=document.createElement("span"),msg=document.createElement("span");
+  mark.className="noticeMark";mark.setAttribute("aria-hidden","true");
+  mark.textContent=({success:"✓",error:"!",warning:"!",info:"i",busy:""})[kind];
+  msg.className="noticeText";msg.textContent=text;
+  box.hidden=false;box.replaceChildren(mark,msg);
+  function control(label,action){
+    const btn=document.createElement("button");btn.type="button";btn.textContent=label;
+    btn.onclick=action;box.append(btn);return btn;
+  }
+  if(retry)control("Retry",()=>{dismissFeedback();retry()});
+  control("×",dismissFeedback).setAttribute("aria-label","Dismiss notification");
+  if(!retry&&kind!=="busy"){
+    const hide=()=>{if(box.matches(":hover,:focus-within"))toastTimer=setTimeout(hide,900);else dismissFeedback()};
+    toastTimer=setTimeout(hide,kind==="success"?3800:6500);
+  }
+}
+document.addEventListener("close",placeFeedback,true);
+const formReceipt=(title,d)=>({
+  "New task":"Task created.","Edit task":"Task updated.",
+  "Create gallery":"Gallery created.","Password & expiry":"Default gallery access saved.",
+  "Request a booking":"Booking saved · "+d.status+".",
+  "Edit booking":"Booking updated · "+d.status+".",
+  "Record deposit or payment":"Payment recorded. No online charge was made.",
+  "Share quotation in My requests":"Quotation saved in your studio.",
+  "New client":"Client added.","Edit client":"Client details saved.",
+  "New project":"Project created.","Edit project":"Project updated."
+})[title]||"Changes saved.";
 const navs = {
   creator: [
     ["overview", "Overview"],
@@ -913,6 +953,7 @@ function modal(title, content) {
   $("#modal-title").textContent = title;
   $("#modal-content").innerHTML = content;
   if (!$("#modal").open) $("#modal").showModal();
+  placeFeedback();
 }
 function close() {
   if ($("#modal").open) $("#modal").close();
@@ -931,16 +972,20 @@ function form(title, fields, onSubmit) {
   bindPhotoInput();
   $("#record-form").onsubmit = async (e) => {
     e.preventDefault();
+    const submit=e.target.querySelector("button.primary[type=submit]");
+    if(submit.disabled)return;
     let data = Object.fromEntries(new FormData(e.target));
+    submit.disabled=true;submit.textContent="Saving…";
     try {
       const onSaved = await onSubmit(data);
-      save();
+      const saving=save(formReceipt(title,data));
       close();
       render();
-      if (typeof onSaved === "function") onSaved();
-      if (!user) toast("Saved in this demo.");
+      if (typeof onSaved === "function" && saving!==false) onSaved();
+      if (!user && saving!==false) toast("Saved in this demo.","success");
     } catch (err) {
-      toast(err.message || "Could not save.");
+      submit.disabled=false;submit.textContent="Save";
+      toast(err.message || "Could not save.","error");
     }
   };
 }
@@ -960,9 +1005,9 @@ async function imageData(file) {
 }
 function mutate(fn, msg = "Updated.") {
   fn();
-  save();
+  const saving=save(msg);
   render();
-  toast(msg);
+  if(!user&&saving!==false)toast(msg,"success");
 }
 function remove(arr, id) {
   if (confirm("Delete this record?"))
@@ -1447,9 +1492,8 @@ document.addEventListener("submit", (e) => {
     state.products.forEach((p) => {
       if (p.studioId === activeStudio) p.creator = d.name;
     });
-    save();
+    save("Studio profile saved.");
     render();
-    toast("Studio profile saved.");
   }
 });
 $("#close-modal").onclick = close;
@@ -1871,7 +1915,7 @@ Object.assign(acts, {
         date: d.date,
         status: "Unpaid",
       });
-    save();
+    save("Document updated.");
     render();
     viewDoc(id);
   },
@@ -1891,7 +1935,7 @@ Object.assign(acts, {
     );
     state.documents.push(x);
     d.status = "Converted";
-    save();
+    save("Invoice draft created.");
     render();
     viewDoc(x.id);
   },
@@ -2131,7 +2175,7 @@ views.galleries = () => {
   const galleries=state.galleries.filter(g=>galleryAccess(g)&&matches(g)&&(role!=="creator"||!archiveEligible(g)));
   return heading(role==="creator"?"Client galleries":"My galleries",
     !user?"Demo media stays on this device. Use sample files only.":"",
-    role==="creator"?button("＋ Create gallery","newGallery","","primary")+(user?button("Password settings","galleryDefaults"):"")+(state.galleries.some(archiveEligible)?button("Archive","showArchive"):""):"")+
+    role==="creator"?button("＋ Create gallery","newGallery","","primary")+(user?button("Password & expiry","galleryDefaults"):"")+(state.galleries.some(archiveEligible)?button("Archive","showArchive"):""):"")+
     filters()+'<div class="galleryShelf">'+(galleries.map(g=>collectionTile(g)).join("")||empty("No galleries available"))+'</div>';
 };
 function galleryView(id) {
@@ -2267,7 +2311,7 @@ Object.assign(acts, {
       g.count = g.media.length;
       g.status = "Review";
       g.approval = "Pending";
-      save();
+      save("File removed from the gallery.");
       render();
       galleryView(g.id);
     } catch (e) {
@@ -2287,7 +2331,7 @@ Object.assign(acts, {
     try {
       for (let m of g.media) await removeOriginal(m);
       state.galleries = state.galleries.filter((x) => x !== g);
-      save();
+      save("Gallery deleted.");
       close();
       render();
     } catch (e) {

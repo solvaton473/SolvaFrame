@@ -56,11 +56,11 @@ acts.addDiscount=()=>{
 };
 acts.removeProduct=async id=>{
   if(!confirm("Remove this product? Active checkout pauses until you republish."))return;
-  const s=shopData();s.products=s.products.filter(x=>x.id!==id);recordShopChange(s);await save();render();
+  const s=shopData();s.products=s.products.filter(x=>x.id!==id);recordShopChange(s);await save("Product removed from the studio catalogue.");render();
 };
 acts.removeDiscount=async code=>{
   if(!confirm("Disable this discount code?"))return;
-  const s=shopData();s.discounts=s.discounts.filter(x=>x.code!==code);await save();render();
+  const s=shopData();s.discounts=s.discounts.filter(x=>x.code!==code);await save("Discount removed.");render();
 };
 async function orderRecords(buyer=false){
   const rows=[];

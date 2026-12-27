@@ -52,7 +52,7 @@ function createCollection(portfolio,fields=""){
             <div class="form-grid">${controls}</div>
           </fieldset>
         </div>
-        ${portfolio?'<p id="sameLook" class="muted">The companion gallery uses this layout. Design changes to your portfolio are optional.</p>':user?'<details class="startSharing"><summary>Sharing, passwords &amp; paid access</summary>'+linkPicker({media:[]})+'</details>':'<p class="muted">Demo files stay on this device.</p>'}
+        ${portfolio?'<p id="sameLook" class="muted">The companion gallery uses this layout. Design changes to your portfolio are optional.</p>':user?'<details class="startSharing"><summary>Access, password, expiry &amp; pricing <span id="accessSummary"></span></summary>'+linkPicker({media:[]})+'</details>':'<p class="muted">Demo files stay on this device.</p>'}
       </section>
     </div>
     <footer><p role="status" id="createStatus"></p><div class="actions">
@@ -86,7 +86,7 @@ function createCollection(portfolio,fields=""){
     bindPicker();
     // The creation tiles provide the cover for all requested links.
     $("#coverId").closest(".field").hidden=true;
-    $("#coverId").closest("details").querySelector("summary").textContent="Expiration";
+    $("#coverId").closest("details").hidden=true;
     editor.addEventListener("invalid",e=>{const section=e.target.closest(".startSharing");if(section)section.open=true},true);
   }
   if(site)site.checked=!state.studio.site?.design&&!state.studio.publishedURL;
@@ -280,9 +280,9 @@ function createCollection(portfolio,fields=""){
       render();
       if(galleryRecord&&batch.length){
         batchDialog(galleryRecord,{files:batch,quality:d.quality});
-      }else if(galleryRecord?.links.length)sharePanel(galleryRecord.id,notice);
-      else if(galleryRecord)galleryView(galleryRecord.id);
-      else{close();toast("Saved as drafts. Choose what to publish in Portfolio.")}
+      }else if(galleryRecord?.links.length){sharePanel(galleryRecord.id,notice);if(!notice)toast("Gallery created. Upload media to activate the links.","success")}
+      else if(galleryRecord){galleryView(galleryRecord.id);toast("Gallery created. Only your studio can see it.","success")}
+      else{close();toast("Saved as drafts. Choose what to publish in Portfolio.","success")}
     }catch(err){
       active=false;status.textContent=err.message;
       if(!committed)for(const x of entries.filter(photo)){
@@ -302,7 +302,7 @@ function createCollection(portfolio,fields=""){
             observer.disconnect();render();
             if(galleryRecord&&batch.length)batchDialog(galleryRecord,{files:batch,quality:d.quality});
             else if(galleryRecord?.links.length)sharePanel(galleryRecord.id);
-            else if(galleryRecord)galleryView(galleryRecord.id);
+            else if(galleryRecord){galleryView(galleryRecord.id);toast("Gallery created. Only your studio can see it.","success")}
             else close();
           }catch(error){status.textContent=error.message}
         };
