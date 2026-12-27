@@ -213,6 +213,7 @@ function requestSummary(x, studio = false) {
     " AST · " +
     (x.amount ? money(x.amount) : "Quote on request") +
     "</p>" +
+    (!studio && x.status==="Confirmed" && x.start && x.end ? '<button data-request-calendar="'+esc(x.id)+'">Add to calendar</button>' : "") +
     (studio && x.invitation
       ? "<p>Invitation " + esc(x.invitation) + "</p>"
       : "") +
@@ -321,6 +322,8 @@ async function visitorPanel(host, site, slug) {
           .filter((x) => requestsOnly || x.slug === slug)
           .map((x) => requestSummary(x))
           .join("") || "<p>No requests on this page.</p>";
+      for(const btn of box.querySelectorAll("[data-request-calendar]"))
+        btn.onclick=()=>saveSession(list.find(x=>x.id===btn.dataset.requestCalendar));
       for (const btn of box.querySelectorAll("[data-accept]")) {
         const item = list.find(x => x.id === btn.dataset.accept);
         btn.onclick = async () => {

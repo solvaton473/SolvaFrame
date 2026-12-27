@@ -1501,52 +1501,6 @@ const visibleBookings = () =>
 function calendarDate(y, m, d) {
   return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
-views.calendar = () => {
-  let [y, m] = calMonth.split("-").map(Number);
-  m--;
-  let first = new Date(y, m, 1).getDay(),
-    last = new Date(y, m + 1, 0).getDate(),
-    items = visibleBookings().filter((b) => b.status !== "Cancelled");
-  let cells = Array.from(
-    { length: first },
-    () => '<div class="cal-blank"></div>',
-  );
-  for (let d = 1; d <= last; d++) {
-    let date = calendarDate(y, m, d),
-      bs = items.filter((b) => b.date === date);
-    cells.push(
-      `<button class="cal-cell ${date === calDay ? "selected" : ""}" data-act="calendarDay" data-id="${date}"><strong>${d}</strong>${bs
-        .slice(0, 2)
-        .map(
-          (b) =>
-            `<span class="cal-event">${esc(b.start || "")}${b.start ? " · " : ""}${esc(b.service)}</span>`,
-        )
-        .join(
-          "",
-        )}${bs.length > 2 ? `<small>+${bs.length - 2} more</small>` : ""}</button>`,
-    );
-  }
-  let day = items
-    .filter((b) => b.date === calDay)
-    .sort((a, b) => (a.start || "").localeCompare(b.start || ""));
-  return (
-    heading(
-      "Booking calendar",
-      "Plan sessions and avoid overlapping confirmed bookings.",
-      button("＋ New booking", "calendarNew", "", "primary"),
-    ) +
-    `<div class="card"><div class="section-head"><h2>${new Date(y, m, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</h2><div class="actions">${button("←", "calPrev")}${button("Today", "calToday")}${button("→", "calNext")}</div></div><div class="cal-grid">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => `<div class="cal-label">${d}</div>`).join("")}${cells.join("")}</div></div><div class="spacer"></div><div class="card"><div class="section-head"><h2>${dateStr(calDay)}</h2>${button("Add session", "calendarNew")}</div>${table(
-      ["Time", "Service", "Client", "Status", "Action"],
-      day.map((b) => [
-        esc(b.start ? b.start + "–" + b.end : "Unscheduled"),
-        esc(b.service),
-        esc(b.client),
-        pill(b.status),
-        button("Edit", "editBooking", b.id, "small"),
-      ]),
-    )}</div>`
-  );
-};
 function shiftCal(n) {
   let [y, m] = calMonth.split("-").map(Number),
     d = new Date(y, m - 1 + n, 1);
@@ -1582,7 +1536,7 @@ bookingForm = function (id, creatorId, selectedDate) {
       ? field("client", "Client name", "text", b?.client || "", req)
       : options("creator", "Creator", chosen?.name || names[0], names)) +
       field("service", "Service", "text", b?.service || "", req) +
-      `<div class="form-grid">${field("date", "Session date", "date", b?.date || selectedDate || today(), req)}${field("amount", "Amount / budget (EC$)", "number", b?.amount || 0, req)}${field("start", "Start time (studio local)", "time", b?.start || "09:00", req)}${field("end", "End time (studio local)", "time", b?.end || "10:00", req)}</div>` +
+      `<div class="form-grid">${field("date", "Session date", "date", b?.date || selectedDate || today(), req)}${field("amount", "Amount / budget (EC$)", "number", b?.amount || 0, req)}${field("start", "Start time (Grenada, AST)", "time", b?.start || "09:00", req)}${field("end", "End time (Grenada, AST)", "time", b?.end || "10:00", req)}</div>` +
       (role === "creator"
         ? options("status", "Status", b?.status || "Pending", [
             "Pending",
@@ -1688,6 +1642,7 @@ bookingForm = function (id, creatorId, selectedDate) {
       bookingUpdate(b, x, d.automation);
       if (b) Object.assign(b, x);
       else state.bookings.push(x);
+      if(page==="calendar"){calDay=x.date;calMonth=x.date.slice(0,7);scheduleFilter="All"}
       if (b?.source === "portfolio") return () => publishBookingStatus(b);
     },
   );

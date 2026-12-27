@@ -585,7 +585,7 @@ function emptyStudio(d) {
     d.activeStudio === "studio" &&
     Object.keys(d.workspaces).length === 1 &&
     w &&
-    !w.pilot &&
+    !d.calendarFeeds && !w.pilot &&
     !w.studio.booking &&
     !w.studio.site &&
     !w.studio.watermark &&
@@ -676,6 +676,7 @@ async function recover(b, msg) {
   )
     return;
   const before = db;
+  delete restored.calendarFeeds;
   db = restored;
   await sync();
   if (dirty) {
@@ -736,7 +737,7 @@ function backupForm(read, restore = false) {
         const body = jsonBlob({
           date: new Date().toISOString(),
           owner: user?.$id || "demo",
-          workspace: db,
+          workspace: {...db,calendarFeeds:undefined},
         });
         download(
           "SolvaFrame-" + today() + ".sfbackup",

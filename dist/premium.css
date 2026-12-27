@@ -94,3 +94,36 @@ input,textarea,select{background-color:#0d1c1a;border-color:#3b534d;color:var(--
 .clientAccess h1{font:400 clamp(32px,4vw,44px) Georgia,serif}
 .clientAccess p{color:var(--muted);margin:10px 0 20px}
 .clientAccess [role=alert]{color:var(--red)}
+
+/* Studio calendar */
+.schedule{min-width:0}
+.calBar,.calItem,.calLegend{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+.calBar h2,.calProvider h3{margin:0}
+.calBar select{width:auto;max-width:100%;padding:9px}
+.calBar button[aria-pressed=true],.calLink{background:var(--gold);color:#10201e;border-radius:10px}
+.calLink{display:inline-flex;align-items:center;min-height:40px;padding:10px 14px;text-decoration:none;font-weight:700}
+.calGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:18px}
+.calLabel{text-align:center;font-size:12px;color:var(--muted);padding:6px 0}
+.schedule .calDay{background:var(--bg)!important;border:1px solid var(--line);color:var(--ink);display:block;text-align:left;padding:9px 7px;min-height:92px;min-width:0;overflow:hidden;border-radius:10px}
+.calDay b{display:inline-block;line-height:22px;min-width:22px;text-align:center;font-size:14px}
+.calDay[aria-current] b{background:var(--gold);color:#10201e;border-radius:50%}
+.schedule .calDay[aria-pressed=true],.schedule .calDay:hover{border-color:var(--gold)!important;background:#29443c!important}
+.calMark{display:flex;gap:4px;align-items:center;font-size:11px;margin-top:4px;color:var(--muted);font-weight:500}
+.calMark i{width:6px;height:6px;background:currentColor;border-radius:50%;flex:none}
+.calMark span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calLegend{justify-content:flex-start;font-size:12px;color:var(--muted);margin:15px 0 24px}
+.schedule .booked{color:var(--green)}.schedule .tentative{color:var(--gold)}
+.calItem,.calProvider{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.calItem>div:nth-child(2){flex:1;min-width:120px}
+.calItem small{display:block;margin-top:5px;color:var(--muted)}
+#feedAddress{width:100%;margin:10px 0 16px}
+@media(max-width:850px){
+ .schedule.card{padding:12px}.calGrid{gap:2px}.schedule .calDay{text-align:center;padding:4px 0;min-height:52px;border-radius:7px}
+ .calDay b{display:block;width:22px;margin:auto}.calMark{display:inline-flex;margin:4px 1px}.calMark span{display:none}
+ .calDay small{font-size:9px}.calBar .actions{gap:5px}.calBar button{padding:8px}.calBar h2{font-size:16px}.calBar select{font-size:13px}
+}
+.schedule .calBar button[aria-pressed=true]{background:var(--gold)!important;color:#10201e!important}
+.schedule .calBar button{min-width:36px;min-height:40px}
+.calBar h2{font-variant-numeric:tabular-nums}
+.calJump{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.calJump input{width:auto;padding:8px}

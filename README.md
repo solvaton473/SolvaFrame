@@ -1,8 +1,16 @@
-# SolvaFrame v2.0.3
+# SolvaFrame v2.0.4
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
 The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created.
+
+## Calendar · 2.0.4
+
+[Open the studio calendar](https://solvaframe.appwrite.network/?studio=calendar). Use Month or Agenda, select a booking status or jump to a date. All studio times use Grenada local time. Confirmed sessions with start and end times support one-time Google Calendar links or Apple Calendar files. One-time exports include the service name.
+
+For ongoing updates, open Link calendars and issue a private link for each provider. Copy the Google link into Google Calendar on a computer under Other calendars → Add → From URL. For Apple use Open Apple Calendar and confirm the subscription. Only confirmed time blocks appear. Changes follow the calendar provider’s refresh schedule. External changes never modify studio bookings. Anyone holding the link can read busy times. Replacing or disconnecting a link stops future reads. Remove old subscriptions in the provider as well.
+
+The calendar directory deploys separately as the SolvaFrame Calendar Next.js site with SSR, rows.read only, logging off and uncached responses. No static API keys are needed. Workspace records contain only subscription hashes. Backup exports omit those hashes. Run tests/calendar.mjs with the dist server on port 8183 and CHROMIUM set to the test browser.
 
 ## Gallery creation · 2.0.3
 

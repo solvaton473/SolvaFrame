@@ -24,9 +24,10 @@ const setupBookings =
   !requestsOnly &&
   new URLSearchParams(location.search).get("setup") === "bookings";
 const studioGalleries=!invite&&!portfolioSlug&&!requestsOnly&&!setupBookings&&new URLSearchParams(location.search).get("studio")==="galleries";
+const studioCalendar=!invite&&!portfolioSlug&&!requestsOnly&&!setupBookings&&new URLSearchParams(location.search).get("studio")==="calendar";
 const entry =
   home +
-  (studioGalleries ? "?studio=galleries" : setupBookings
+  (studioCalendar ? "?studio=calendar" : studioGalleries ? "?studio=galleries" : setupBookings
     ? "?setup=bookings"
     : requestsOnly
       ? "?requests=mine"
@@ -37,7 +38,7 @@ const entry =
           : "");
 const callback =
   entry +
-  (invite || portfolioSlug || requestsOnly || setupBookings || studioGalleries ? "&" : "?");
+  (invite || portfolioSlug || requestsOnly || setupBookings || studioCalendar || studioGalleries ? "&" : "?");
 let membership = { plan: "Starter" },
   serviceReady = false;
 const params = new URLSearchParams(location.search);
@@ -451,7 +452,7 @@ async function openStudio() {
     $("#access").disabled = false;
     $("#access").onclick = login;
     studioWelcome();
-    if (setupBookings || studioGalleries) login();
+    if (setupBookings || studioCalendar || studioGalleries) login();
     if (params.has("failed") || params.has("secret")) {
       login();
       $("#error").textContent =
@@ -546,7 +547,7 @@ async function openStudio() {
       membership.error ||
         "Private studio · Shared items are managed in Client portals and Galleries",
     );
-    go(studioGalleries ? "galleries" : setupBookings ? "website" : "overview");
+    go(studioCalendar ? "calendar" : studioGalleries ? "galleries" : setupBookings ? "website" : "overview");
   } catch (e) {
     statusLine("Unable to open workspace. " + e.message);
     document
@@ -2782,7 +2783,7 @@ function icsText(b) {
       .join("\r\n") + "\r\n"
   );
 }
-function saveSession(b) {
+function downloadSession(b) {
   download(
     "SolvaFrame-" + b.date + ".ics",
     new Blob([icsText(b)], { type: "text/calendar;charset=utf-8" }),
