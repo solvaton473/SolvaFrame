@@ -1,8 +1,14 @@
-# SolvaFrame v2.0.5
+# SolvaFrame v2.0.6
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
 The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created.
+
+## SolvaMail integration · 2.0.6
+
+Verified creators can select booking, invoice and gallery messages under **Delivery centre → Choose drafts**. Review the recipient and content, then open [SolvaMail](https://solvamail.appwrite.network/) to choose a workspace and save selected drafts. No client messages are sent during import. If the window is blocked, use the private JSON transfer. Keep invitation links private, and share passwords and payment codes separately.
+
+Read the [SolvaMail 1.0.0 guide](solvamail/README.md) for the separate deployment, delivery settings and tests.
 
 ## Action feedback and gallery access · 2.0.5
 

@@ -81,7 +81,10 @@ function deliveryQueue(){
   const now=Date.now(),out=[];
   for(const b of state.bookings.filter(ownerBooking)){
     const left=sessionTime(b)-now;
-    if(b.status==="Confirmed"&&left>=0&&left<=(deliveryPrefs().lead||2)*DAY_MS)
+    if(b.status!=="Confirmed"||!b.start||!(left>=0))continue;
+    if(b.end)out.push({key:"confirmed-"+b.id+"-"+b.date+b.start+b.end,title:"Booking confirmed · "+b.service,client:b.client,
+      body:"Your "+b.service+" booking is confirmed for "+b.date+" from "+b.start+" to "+b.end+" (Grenada time). Please reply if you need to reschedule.",to:b.email||b.clientEmail});
+    if(left<=(deliveryPrefs().lead||2)*DAY_MS)
       out.push({key:"booking-"+b.id+"-"+b.date+b.start,title:"Appointment reminder",client:b.client,body:"Your "+b.service+" session is confirmed for "+b.date+" at "+b.start+" AST.",to:b.email||b.clientEmail});
   }
   for(const i of state.invoices){
@@ -99,6 +102,7 @@ function deliveryQueue(){
 views.outbox=()=>{
   const done=state.studio.handled||[],jobs=deliveryQueue(),pending=jobs.filter(j=>!done.includes(j.key));
   return heading("Delivery centre","Review each draft before sending. Nothing is sent automatically.",button("Refresh","go","outbox"))+
+    (user?.emailVerification?cardRow("SolvaMail","Choose private drafts to review in SolvaMail. Sending stays manual.",button("Choose drafts","solvaMailDrafts","","primary")):"")+
     '<h2>Ready for review · '+pending.length+'</h2>'+pending.map(j=>cardRow(j.title,j.client+" · "+(j.to||clientFor(j.client)?.email||"Add address during review"),button("Review email","openDraft",j.key,"primary")+button("Mark handled","handleDraft",j.key))).join("")+
     (pending.length?"":empty("No reminders due."))+
     '<details><summary>Handled drafts</summary>'+jobs.filter(j=>done.includes(j.key)).map(j=>cardRow(j.title,j.client,button("Reopen","handleDraft",j.key))).join("")+'</details>'+

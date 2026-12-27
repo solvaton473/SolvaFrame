@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import "../dist/csv.js";
+const {parse,export:write}=globalThis.MailCSV;
+const header="name,email,tags\r\n";
+const rows=parse('\uFEFF'+header+'"Jane, ""J""",Jane+new@Example.org,"photos; VIP; VIP"\r\nJane,JANE+NEW@example.org,repeat\r\n"Two\nLines",two@sub.example.org,\n');
+assert.deepEqual(rows,[{name:'Jane, "J"',email:"jane+new@example.org",tags:["photos","VIP"]},{name:"Two Lines",email:"two@sub.example.org",tags:[]}]);
+assert.deepEqual(parse(write(rows.map(c=>({...c,consent:true})))),rows);
+assert.deepEqual(parse("Email,tags,Name\nA@company.gd,;x;,Alex"),[{name:"Alex",email:"a@company.gd",tags:["x"]}]);
+for(const bad of ["x,wrong,","a,user@a..b.com,","a,xx@y,","a,one@site.com","x,a@example.org,,extra",'"open,a@example.org,','"x"oops,a@example.org,','x",a@example.org,',",,","a,A@bad-.com,","a,x..y@domain.gd,"])assert.throws(()=>parse(header+bad),bad);
+for(const invalid of ["",header,"name,email,name\na,a@site.com,x","name,email,tags,other\nA,a@example.org,test,x"])assert.throws(()=>parse(invalid));
+const list=Array.from({length:501},(_,i)=>({name:"Person "+i,email:"person"+i+"@example.org",tags:[]}));
+assert.equal(parse(write(list.slice(0,500))).length,500);
+assert.throws(()=>parse(write(list)),/500/);
+const csv=write([{name:'\t=HYPERLINK("unsafe")',email:"+recipient@example.org",tags:["@danger","ok"],consent:false}]);
+assert.match(csv,/"' =HYPERLINK\(""unsafe""\)","'\+recipient@example.org","'@danger;ok","false"/);
+for(const c of ["-","=","@","+","＋","＝","＠","－"])assert.ok(write([{name:c+"1"}]).includes('"\''+c+'1"'));
+console.log("CSV passed. Quoting, BOM, multiline, validation, deduplication, limits, formula safety and consent isolation.");

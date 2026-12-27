@@ -158,3 +158,13 @@ input,textarea,select{background-color:#0d1c1a;border-color:#3b534d;color:var(--
 .startSharing{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
 .startSharing summary{cursor:pointer;color:var(--gold)}
 .expiryField{grid-column:1/-1;min-width:0}.passwordChoices .expiryField input[type=datetime-local]{width:100%;height:auto;min-width:0;box-sizing:border-box}.showGalleryPassword{justify-self:start;margin-top:5px}
+
+/* Private draft selection */
+#mailTransfer .mailChoices{max-height:45vh;overflow:auto;overscroll-behavior:contain}
+#mailTransfer .mailChoices section{padding:12px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#mailTransfer label{display:flex;align-items:center;gap:12px;margin:0;cursor:pointer}
+#mailTransfer input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--gold)}
+#mailTransfer small{display:block;color:var(--muted);margin-top:5px}
+#mailTransfer details{margin:10px 0 0 32px;font-size:14px}
+#mailTransfer details p{white-space:pre-wrap}
+#mailTransfer summary{color:var(--gold);cursor:pointer}

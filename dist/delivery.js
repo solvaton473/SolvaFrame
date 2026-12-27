@@ -1464,6 +1464,22 @@ function emailPanel(g, s, custom) {
       body: compose(),
     };
   }
+  if (!custom && user.emailVerification && eligibleSolvaMailGallery(s)) {
+    const bridge = document.createElement("button");
+    bridge.type = "button";
+    bridge.id = "galleryToSolvaMail";
+    bridge.textContent = "Review in SolvaMail";
+    app.after(bridge);
+    bridge.onclick = () => {
+      if (busy || sent) return;
+      try {
+        const draft = details();
+        if (draft) openSolvaMailGallery(g, s, draft);
+      } catch (e) {
+        status.textContent = e.message;
+      }
+    };
+  }
   app.onclick = () => {
     if (busy || sent) return;
     try {
