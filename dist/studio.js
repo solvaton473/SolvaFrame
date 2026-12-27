@@ -489,7 +489,7 @@ const pill = (s) =>
 const metric = (label, value, note, i) =>
   `<div class="card"><div class="metric"><span class="muted">${esc(label)}</span>${icon(i)}</div><div class="metric-value">${esc(value)}</div><div class="metric-note">${esc(note)}</div></div>`;
 const cover = (kind, label, img) =>
-  `<div class="cover ${esc(kind)}">${img ? `<img loading="lazy" decoding="async" src="${esc(img)}" alt="${esc(label)}">` : ""}<span class="cover-label">${esc(img ? "Portfolio image" : "Demo visual · " + label)}</span></div>`;
+  `<div class="cover ${esc(kind)}">${img ? `<img loading="lazy" decoding="async" src="${esc(img)}" alt="${esc(label)}">` : ""}<span class="cover-label">${esc(img ? "Portfolio image" : label)}</span></div>`;
 const empty = (t) => `<div class="empty">${esc(t)}</div>`;
 const table = (headers, rows) =>
   `<div class="table-wrap"><table><thead><tr>${headers.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>${rows.length ? "" : empty("No records to display.")}</div>`;
@@ -529,7 +529,7 @@ function render() {
         ? "DC"
         : "SA"
   }</div><div><strong>${esc(currentName())}</strong><small>${role === "creator" ? esc(db.creators.find((c) => c.id === activeStudio)?.status || "Pending") + (user ? " · Private workspace" : " · Demo workspace") : role === "client" ? "Client account · Demo" : "SolvaFrame · Demo"}</small></div></div>${
-    role === "creator"
+    role === "creator" && !user
       ? `<div class="workspace-tools"><select id="studio-switch" class="studio-select" aria-label="Select demo studio">${db.creators
           .filter((c) => db.workspaces[c.id])
           .map(
@@ -2176,7 +2176,7 @@ views.galleries = () => {
   const galleries=state.galleries.filter(g=>galleryAccess(g)&&matches(g)&&(role!=="creator"||!archiveEligible(g)));
   return heading(role==="creator"?"Client galleries":"My galleries",
     !user?"Demo media stays on this device. Use sample files only.":"",
-    role==="creator"?button("＋ Create gallery","newGallery","","primary")+(state.galleries.some(archiveEligible)?button("Archive","showArchive"):""):"")+
+    role==="creator"?button("＋ Create gallery","newGallery","","primary")+(user?button("Password settings","galleryDefaults"):"")+(state.galleries.some(archiveEligible)?button("Archive","showArchive"):""):"")+
     filters()+'<div class="galleryShelf">'+(galleries.map(g=>collectionTile(g)).join("")||empty("No galleries available"))+'</div>';
 };
 function galleryView(id) {

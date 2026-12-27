@@ -115,6 +115,54 @@ async function open(who, path = "") {
 }
 try {
   const p = await open("owner");
+  const studio=await open("guest","/?studio=galleries");
+  assert.equal(await studio.evaluate(()=>page),"galleries");
+  assert.doesNotMatch(await studio.innerText('body'),/demo/i);
+  await studio.click('[data-act=galleryDefaults]');
+  await studio.check('#emailOnly');await studio.click('#record-form .primary');
+  await studio.evaluate(()=>pending);
+  await studio.reload();await studio.waitForSelector("[data-act=newGallery]");
+  await studio.evaluate(async()=>{
+    state.galleries.push({id:"private",title:"Portrait session",client:"Test",media:[],links:[]});
+    await save();sharePanel("private");
+  });
+  await studio.check('[name=share_view]');
+  assert.ok(await studio.isChecked("#emailOnly"));
+  await studio.fill("#f-galleryRecipient","third@example.org");
+  await studio.evaluate(()=>$("#expires").value="");
+  await studio.click("#extraLinks .primary");
+  await studio.waitForSelector("[data-edit-access]");
+  const info=()=>studio.evaluate(()=>{const l=state.galleries[0].links[0];return [l.route,l.locked,l.recipient,linkUrl(l)]});
+  const [route,lock,recipient,href]=await info();
+  assert.equal(lock,false);assert.equal(recipient,"third@example.org");
+  assert.equal(JSON.parse(ws.get(route).payload).locked,false);
+  for(const requirePass of [true,false]){
+    await studio.click('[data-edit-access]');
+    await studio.check(requirePass?'#requirePassword':'#emailOnly');
+    if(requirePass)await studio.fill("#changedPassword","Sample phrase 2026");
+    await studio.click('#editLinkAccess .primary');await studio.waitForSelector('[data-edit-access]');
+    assert.deepEqual(await info(),[route,requirePass,recipient,href]);
+    assert.equal(JSON.parse(ws.get(route).payload).locked,requirePass);
+    assert.ok(!ws.get('guest').payload.includes("Sample phrase 2026"));
+    const clientPage=await open("third","/?requests=mine");
+    await clientPage.waitForSelector("#privateURL");
+    await clientPage.evaluate(({payload,route,href})=>{
+      const guest=document.createElement("section");document.body.prepend(guest);
+      const seed=href.split("#recipient=")[1].split(".")[1];
+      window.clientDirectory=resolveDirectory({payload},seed,route,guest);
+    },{payload:ws.get(route).payload,route,href});
+    if(requirePass){
+      await clientPage.fill("#entryPassword","Sample phrase 2026");
+      await clientPage.click("#passwordGate button");
+    }else assert.equal(await clientPage.locator("#entryPassword").count(),0);
+    assert.equal(await clientPage.evaluate(async()=>(await window.clientDirectory).ref.title),"Portrait session");
+    await clientPage.close();
+    await studio.reload();await studio.waitForSelector('[data-act=newGallery]');
+    assert.deepEqual(await info(),[route,requirePass,recipient,href]);
+    await studio.evaluate(()=>sharePanel("private"));
+  }
+  await studio.close();
+  console.log("Commercial gallery entry, default and password changes on a persistent link passed");
   console.log(
     await p.evaluate(() => [
       membership,

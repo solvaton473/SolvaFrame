@@ -13,7 +13,13 @@ try{
    if(process.env.REVIEW&&width===1440)await p.screenshot({path:'/tmp/launchdesk.png'});
  }
  await p.click("#enterStudio");await p.waitForSelector("#email");await p.click("#close-modal");
- await p.click("#tourStudio");await p.waitForSelector(".studioHero");
+ assert.equal(await p.locator("#tourStudio").count(),0);
+ await p.click(".studioShortcut");await p.waitForSelector("#email");
+ assert.ok(p.url().endsWith("?studio=galleries"));
+ await p.click("#close-modal");await p.waitForSelector("#welcomeStudio");
+ await p.goto(base+"?demo=1");await p.waitForSelector("#welcomeStudio");
+ assert.equal(await p.isVisible(".shell"),false);
+ await p.goto(base);
  await p.reload();await p.waitForSelector("#privateURL");
  const fragment="#recipient="+"a".repeat(36)+"."+"b".repeat(64)+"/sample";
  for(const link of ["https://example.com/"+fragment,base+"#recipient=partial"]){
@@ -23,5 +29,5 @@ try{
  await p.fill("#privateURL",base+"?v=1.7.0"+fragment);await p.click("#openInvitation button");
  await p.waitForSelector("#inviteEmail");assert.equal(new URL(p.url()).hash,fragment);
  assert.equal(await p.locator("#welcomeStudio,#sfGrid").count(),0);
- assert.deepEqual(errors,[]);console.log("Landing, sign-in, demo, gallery handoff and mobile layout passed");
+ assert.deepEqual(errors,[]);console.log("Landing, sign-in, commercial entry, gallery handoff and mobile layout passed");
 }finally{await browser.close()}

@@ -75,7 +75,7 @@ try{
  await p.fill("#f-deliveryEmail","Client@example.invalid");
  await p.check("#emailOnly");
  assert.equal(await p.locator("#galleryPassword").isDisabled(),true);
- await p.uncheck("#emailOnly");
+ await p.check("#requirePassword");
  await p.fill("#galleryPassword","QA example only");
  await p.fill("#fee","25");await p.fill("#payInfo","Manual payment");
  await p.click("#createNow");await complete();

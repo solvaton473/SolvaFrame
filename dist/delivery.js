@@ -23,9 +23,10 @@ const setupBookings =
   !portfolioSlug &&
   !requestsOnly &&
   new URLSearchParams(location.search).get("setup") === "bookings";
+const studioGalleries=!invite&&!portfolioSlug&&!requestsOnly&&!setupBookings&&new URLSearchParams(location.search).get("studio")==="galleries";
 const entry =
   home +
-  (setupBookings
+  (studioGalleries ? "?studio=galleries" : setupBookings
     ? "?setup=bookings"
     : requestsOnly
       ? "?requests=mine"
@@ -36,7 +37,7 @@ const entry =
           : "");
 const callback =
   entry +
-  (invite || portfolioSlug || requestsOnly || setupBookings ? "&" : "?");
+  (invite || portfolioSlug || requestsOnly || setupBookings || studioGalleries ? "&" : "?");
 let membership = { plan: "Starter" },
   serviceReady = false;
 const params = new URLSearchParams(location.search);
@@ -450,7 +451,7 @@ async function openStudio() {
     $("#access").disabled = false;
     $("#access").onclick = login;
     studioWelcome();
-    if (setupBookings) login();
+    if (setupBookings || studioGalleries) login();
     if (params.has("failed") || params.has("secret")) {
       login();
       $("#error").textContent =
@@ -545,7 +546,7 @@ async function openStudio() {
       membership.error ||
         "Private studio · Shared items are managed in Client portals and Galleries",
     );
-    go(setupBookings ? "website" : "overview");
+    go(studioGalleries ? "galleries" : setupBookings ? "website" : "overview");
   } catch (e) {
     statusLine("Unable to open workspace. " + e.message);
     document
@@ -877,8 +878,9 @@ async function protectLinks(data) {
   const recipient = oneAddress(data.galleryRecipient || data.deliveryEmail || "").toLowerCase();
   const music=data.galleryMusic;
   if(music?.size && (music.size>12000000||music.type!=="audio/mpeg"))throw Error("Choose an MP3 up to 12 MB.");
-  const password = data.emailOnly ? "" : data.galleryPassword || "";
-  if (!data.emailOnly && password.trim().length < 10)
+  const emailOnly=data.galleryAccessMode==="email" || (!data.galleryAccessMode && !!data.emailOnly);
+  const password = emailOnly ? "" : data.galleryPassword || "";
+  if (!emailOnly && password.trim().length < 10)
     throw Error("Choose a password with at least 10 characters.");
   const until = data.expires ? Date.parse(data.expires) : 0;
   if (data.expires && (!Number.isFinite(until) || until <= Date.now()))
@@ -940,9 +942,9 @@ function protectionFields(g) {
     '<fieldset id="recipientSettings" disabled hidden><legend>Private access</legend>' +
     (g.id ? field("galleryRecipient","Invited email","email",clientAddress(g),req) : '<p>Only the client email entered above can open these links.</p>') +
     '<div class="field"><label>Link label (optional)<input name="shareAlias" maxlength="48" placeholder="summer-portraits"></label></div>' +
-    '<label><input type="checkbox" name="emailOnly" id="emailOnly"> Use verified email without a gallery password</label>' +
+    galleryChoices(state.studio.galleryEmailOnly!==true) +
     '<div class="field"><label for="galleryPassword">Gallery password</label><input id="galleryPassword" name="galleryPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="128" placeholder="At least 10 characters"></div>' +
-    '<small>Applies to all selected links. Send the password separately. Revoke and recreate links to change recipients or passwords.</small></fieldset>' +
+    '<small>Applies to the selected links. Send any password separately. Paid access still requires an unlock code.</small></fieldset>' +
     '<details class="sf-options"><summary>Cover &amp; expiration</summary><div class="field"><label for="coverId">Cover photo</label><select name="coverId" id="coverId"><option value="">Gallery cover (automatic if unset)</option>' +
     photos
       .map(
@@ -1040,6 +1042,8 @@ function bindPicker() {
     settings.disabled = settings.hidden = !selected;
     const password = $("#galleryPassword");
     password.disabled = password.parentElement.hidden = emailOnly;
+    password.required=!emailOnly;
+    if(emailOnly)password.value="";
     const email = box.closest("form").elements.deliveryEmail;
     if (email) {
       email.required = selected;
@@ -1047,7 +1051,7 @@ function bindPicker() {
     }
     const hint = $("#accessHint");
     hint.hidden = !selected;
-    hint.textContent = emailOnly ? "The invited email must be verified. No gallery password."
+    hint.textContent = emailOnly ? "Only the verified recipient can open this link. No gallery password."
       : "The invited email and a separate gallery password are required.";
   };
   box.onchange = (e) => {
@@ -1714,6 +1718,7 @@ function sharePanel(id, warning = "", team=false) {
             i +
             '">Email client</button>'
           : "") +
+        (ready&&s.recipient&&s.seed&&s.registered?'<button type="button" class="small" data-edit-access="'+i+'">Password settings</button>':"") +
         (s.mode === "paid" && !s.cleanup
           ? "<p>EC$" +
             Number(s.amount).toFixed(2) +
@@ -1798,6 +1803,8 @@ function sharePanel(id, warning = "", team=false) {
         msg.textContent = "Select Copy on your device.";
       }
     };
+  for (const b of $("#modal").querySelectorAll("[data-edit-access]"))
+    b.onclick=()=>editLinkAccess(g,list[+b.dataset.editAccess],+b.dataset.editAccess,work);
   for (const b of $("#modal").querySelectorAll("[data-revoke]"))
     b.onclick = () => {
       if (confirm("Revoke only this link? Saved copies cannot be recalled."))
@@ -3548,4 +3555,60 @@ function renderPortal(host, data) {
     b.onclick = () => printDocument(documents[b.dataset.paper], false);
   for (const b of host.querySelectorAll("[data-receipt]"))
     b.onclick = () => printDocument(documents[b.dataset.receipt], true);
+}
+
+// A password is a second check. The recipient and paid release rules do not change.
+function galleryChoices(locked){
+  return '<fieldset class="passwordChoices"><legend>Gallery password</legend>'+
+    '<label><input type="radio" name="galleryAccessMode" id="requirePassword" value="password" '+(locked?'checked':'')+'> Require a password</label>'+
+    '<label><input type="radio" name="galleryAccessMode" id="emailOnly" value="email" '+(!locked?'checked':'')+'> No password</label>'+
+    '<small>Both options require the invited email to be verified.</small></fieldset>';
+}
+acts.galleryDefaults=()=>{
+  if(!user||role!=="creator")return;
+  form("Password settings",galleryChoices(state.studio.galleryEmailOnly!==true)+
+    '<p>Choose the default for new gallery links. You can override it when sharing. Existing links stay as they are.</p>',v=>{
+    state.studio.galleryEmailOnly=v.galleryAccessMode==="email";
+  });
+};
+function editLinkAccess(g,s,index,work){
+  if(!user||role!=="creator"||!s.recipient||!s.seed||!s.registered||s.cleanup||expiredLink(s))return;
+  modal("Gallery password",'<p>'+esc(g.title)+' · '+esc(shareLabels[s.mode])+'</p><p>Invited email · '+esc(s.recipient)+'</p>'+
+    '<form id="editLinkAccess">'+galleryChoices(s.locked)+
+    '<div class="field"><label for="changedPassword">New gallery password</label><input type="password" autocomplete="new-password" minlength="10" maxlength="128" id="changedPassword" placeholder="At least 10 characters"></div>'+
+    '<p>The link stays the same. Changes apply to future opens only. Send any new password separately. Already opened galleries and saved copies are unaffected.'+
+    (s.mode==="paid"?" The payment unlock code is still required.":"")+'</p>'+
+    '<p id="linkMsg" role="alert"></p><div class="actions"><button class="primary">Save access</button><button type="button" id="cancelAccess">Cancel</button></div></form>');
+  const f=$("#editLinkAccess"),pw=$("#changedPassword"),msg=$("#linkMsg");
+  f.onchange=()=>{
+    pw.required=$("#requirePassword").checked;
+    pw.disabled=pw.parentElement.hidden=!pw.required;
+    if(pw.disabled)pw.value="";
+  };
+  f.onchange();
+  $("#cancelAccess").onclick=()=>sharePanel(g.id);
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    const locked=$("#requirePassword").checked;
+    if(locked&&pw.value.trim().length<10){msg.textContent="Use at least 10 characters.";return}
+    if(!locked&&!s.locked)return sharePanel(g.id);
+    if(dirty||writing){msg.textContent="Finish syncing before changing access.";return}
+    if(!locked&&!confirm("Remove the password for this link? The invited email must still be verified."))return;
+    const value=pw.value;pw.value="";
+    await work(async()=>{
+      const path=linkRows+"/"+s.route;
+      const [record,workspace]=await Promise.all([api(path),api(rows+"/"+user.$id)]);
+      if(workspace.$updatedAt!==revision||linksOf(g)[index]!==s||expiredLink(s))throw Error("The gallery changed. Reload before editing.");
+      const old=JSON.parse(record.payload);
+      if(old.recipient!==s.recipient||old.locked!==s.locked||old.reviewHash!==s.reviewHash||record.$permissions.length!==3||!acl().every(x=>record.$permissions.includes(x)))throw Error("Link settings changed. Reload before editing.");
+      const next={...s,locked,directoryKey:locked?await deriveDirectoryKey(s.seed,value,s.route):s.seed};
+      const data=await directoryData(g,next);
+      try{await api(path,"PATCH",{data})}
+      catch(err){
+        if((await api(path)).payload!==data.payload)throw err;
+      }
+      s.locked=next.locked;s.directoryKey=next.directoryKey;
+      return locked?"Gallery password updated. Send it separately.":"Password removed. Verified email is still required.";
+    });
+  };
 }

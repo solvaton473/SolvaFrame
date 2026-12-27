@@ -89,7 +89,7 @@ function mountWorkspace(){
  document.querySelector(".studioDock")?.remove();
  if(role!=="creator")return;
  if(page==="overview"&&user){
-  $("#content").insertAdjacentHTML("beforeend",'<div class="actions"><button id="clientLink">Open a client gallery</button><a href="?requests=mine">My bookings &amp; purchases →</a></div>');
+  $("#content").insertAdjacentHTML("beforeend",'<div class="actions"><button id="clientLink">Open a client gallery</button><a href="?requests=mine">Client galleries, bookings &amp; purchases →</a></div>');
   $("#clientLink").onclick=()=>{
    modal("Open a client gallery",'<section class="clientEntry" style="display:block;padding:8px"><p>Use the account your studio invited. Opening a gallery leaves the workspace.</p>'+invitationForm()+'</section>');
    bindInvitation();
@@ -133,17 +133,17 @@ function galleryDestination(value){
     url.origin==="https://solvaframe.appwrite.network"&&url.pathname==="/"||
     url.origin==="https://solvaton473.github.io"&&url.pathname==="/SolvaFrame/";
   if(!trusted||url.username||url.password||!/^#(?:recipient|share|gallery)=[a-f0-9-]{36}\.[a-f0-9]{64}(?:\/[a-z0-9-]{1,48})?$/.test(url.hash))throw Error();
-  return home+"?v=2.0.1"+url.hash;
+  return home+"?v=2.0.2"+url.hash;
 }
 function studioWelcome(){
-  if(user||invite||setupBookings||params.has("demo")||$("#welcomeStudio"))return;
+  if(user||invite||$("#welcomeStudio"))return;
   const shell=$(".shell");
   shell.hidden=true;
   const welcome=document.createElement("main");welcome.id="welcomeStudio";
   shell.before(welcome);
   welcome.innerHTML=`
     <div class="welcomeBar"><div><img src="mark.webp" alt="" width="52" height="42">Solva<span>Frame</span></div>
-    <button id="tourStudio">Explore demo</button></div>
+    <a href="?studio=galleries" class="studioShortcut">Client galleries →</a></div>
     <section class="welcomeFeature"><div><div class="eyebrow">For photographers &amp; filmmakers</div>
     <h1>From first booking to final gallery.</h1>
     <p>Quote a session, review favourites with your clients and deliver the finished work through private galleries.</p>
@@ -152,10 +152,10 @@ function studioWelcome(){
     <img src="studio-session.webp" alt="A photographer framing a couple on a Caribbean beach" width="1672" height="941"></section>
     <section class="clientEntry"><div><div class="eyebrow">For clients</div><h2>Open your gallery</h2>
     <p>Follow the private link from your studio or paste it here. Use the email address your studio invited.</p>
-    <a href="?requests=mine">My bookings &amp; purchases →</a></div>
+    <a href="?requests=mine">Client galleries, bookings &amp; purchases →</a></div>
 ${invitationForm()}</section>`;
   $("#enterStudio").onclick=login;
-  $("#tourStudio").onclick=()=>go("overview");
+  if(studioGalleries)$("#enterStudio").textContent="Sign in to manage galleries";
   bindInvitation();
 }
 function invitationForm(){

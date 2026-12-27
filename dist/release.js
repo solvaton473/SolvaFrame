@@ -590,7 +590,7 @@ function emptyStudio(d) {
     !w.studio.site &&
     !w.studio.watermark &&
     !w.studio.deliveryPrefs &&
-    !w.studio.shop && !w.studio.tasks?.length && !w.studio.publishedURL &&
+    w.studio.galleryEmailOnly!==true && !w.studio.shop && !w.studio.tasks?.length && !w.studio.publishedURL &&
     !Object.keys(w.history || {}).length &&
     [
       ...privateKeys.map((k) => w[k]),
@@ -1096,6 +1096,11 @@ if (requestsOnly) {
   main.className = "intake card customer";
   $(".shell").replaceWith(main);
   document.body.classList.remove("opening");
+  const clientAccess=document.createElement("section");
+  clientAccess.className="clientEntry clientAccess";
+  clientAccess.innerHTML='<h1>My galleries</h1><p>Paste the private invitation from your studio. Use the email address that received it.</p>'+invitationForm();
+  main.before(clientAccess);
+  bindInvitation();
   visitorPanel(main, {}, "").then(()=>{
     if(user?.emailVerification){main.insertAdjacentHTML("beforeend",'<h2>My purchases</h2><div id="myPurchases"></div>');paintOrders($("#myPurchases"),true)}
   });
@@ -1104,10 +1109,10 @@ else if (location.hash.startsWith("#portal="))
   openPortal(location.hash.slice(8));
 else if (/^#(gallery|share|recipient)=/.test(location.hash)) openShared(location.hash);
 else {
-  render();
+  $(".shell").hidden = true;
   $(".shell").inert = true;
   openStudio().finally(() => {
-    if ($(".shell")) $(".shell").inert = false;
+    if ($(".shell")) { $(".shell").inert = false; if(user)$(".shell").hidden=false }
     document.body.classList.remove("opening");
     remind();
   });

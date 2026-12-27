@@ -1,12 +1,16 @@
-# SolvaFrame v2.0.1
+# SolvaFrame v2.0.2
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
-The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created. Use fictional data for the public demo.
+The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created.
 
-## Public launch · 2.0.1
+## Commercial galleries · 2.0.2
 
-The homepage separates studio access from the sample workspace. Choose **Explore demo** for sample data or **Sign in or create a studio** for saved work. Clients can open the original invitation or paste it into the homepage. Signed-in studios can also use **Open a client gallery** on Overview. The link stays in the browser fragment. Only paste a private link on a trusted device. Never publish a client link.
+[Manage client galleries](https://solvaframe.appwrite.network/?studio=galleries) with your verified studio account. The public demo and its role selector have been removed from the sign-in flow. Old browser-only samples remain local. They are never copied to a commercial studio automatically.
+
+Choose **Client galleries → Password settings** to set the default for future links. Choose **Sharing, passwords & paid access** while creating a gallery, or use **Manage links** on an existing gallery. Verified email is required in both modes. Paid links retain their unlock code. Existing verified links keep their settings until edited. Revoke and replace legacy links without email verification. Password changes affect future opens only.
+
+[Client access](https://solvaframe.appwrite.network/?requests=mine) includes private gallery links, bookings and purchases. Clients can open the original invitation or paste it into the homepage. Signed-in studios can also use **Open a client gallery** on Overview. The link stays in the browser fragment. Only paste a private link on a trusted device. Never publish a client link.
 
 Sign in with the invited email. For password-protected galleries enter the separate gallery password. Paid links also require the studio’s unlock code. Open a photo to see permitted download options. Tapping the slideshow photo pauses playback while choosing files. Proof-only links offer no download control. Ask the studio to replace expired or revoked links. Opening a previously saved copy cannot be prevented.
 

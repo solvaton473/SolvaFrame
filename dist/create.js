@@ -52,7 +52,7 @@ function createCollection(portfolio,fields=""){
             <div class="form-grid">${controls}</div>
           </fieldset>
         </div>
-        ${portfolio?'<p id="sameLook" class="muted">The companion gallery uses this layout. Design changes to your portfolio are optional.</p>':user?'<details class="startSharing"><summary>Sharing &amp; paid access · optional</summary>'+linkPicker({media:[]})+'</details>':'<p class="muted">Demo files stay on this device.</p>'}
+        ${portfolio?'<p id="sameLook" class="muted">The companion gallery uses this layout. Design changes to your portfolio are optional.</p>':user?'<details class="startSharing"><summary>Sharing, passwords &amp; paid access</summary>'+linkPicker({media:[]})+'</details>':'<p class="muted">Demo files stay on this device.</p>'}
       </section>
     </div>
     <footer><p role="status" id="createStatus"></p><div class="actions">
