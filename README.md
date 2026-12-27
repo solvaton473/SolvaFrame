@@ -1,8 +1,12 @@
-# SolvaFrame v2.0.2
+# SolvaFrame v2.0.3
 
 [Open SolvaFrame](https://solvaframe.appwrite.network/)
 
 The root GitHub Pages address forwards to a dedicated Appwrite Site, including existing gallery and portal fragments. Private studio records stay in the original Appwrite project. Browser-only previews and favourites stay on the device and origin where they were created.
+
+## Gallery creation · 2.0.3
+
+Required names are labelled during setup. If a field is invalid, the form identifies it beside the submit button and reopens any collapsed settings containing errors.
 
 ## Commercial galleries · 2.0.2
 

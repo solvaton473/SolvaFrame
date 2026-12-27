@@ -133,7 +133,7 @@ function galleryDestination(value){
     url.origin==="https://solvaframe.appwrite.network"&&url.pathname==="/"||
     url.origin==="https://solvaton473.github.io"&&url.pathname==="/SolvaFrame/";
   if(!trusted||url.username||url.password||!/^#(?:recipient|share|gallery)=[a-f0-9-]{36}\.[a-f0-9]{64}(?:\/[a-z0-9-]{1,48})?$/.test(url.hash))throw Error();
-  return home+"?v=2.0.2"+url.hash;
+  return home+"?v=2.0.3"+url.hash;
 }
 function studioWelcome(){
   if(user||invite||$("#welcomeStudio"))return;

@@ -67,7 +67,9 @@ try{
    go("galleries");
  });
  await p.click("[data-act=newGallery]");
- await p.fill("#f-title","Paid collection");await p.fill("#f-client","Mock client");
+ await p.fill("#f-title","Paid collection");await p.click("#createNow");
+ assert.match(await p.innerText("#createStatus"),/Client name/);
+ await p.fill("#f-client","Mock client");
  await p.setInputFiles("#f-image",photos);
  await p.click(".startSharing summary");await p.check("[name=share_paid]");
  assert.match(await p.innerText("#accessHint"),/password are required/);
@@ -76,8 +78,11 @@ try{
  await p.check("#emailOnly");
  assert.equal(await p.locator("#galleryPassword").isDisabled(),true);
  await p.check("#requirePassword");
- await p.fill("#galleryPassword","QA example only");
  await p.fill("#fee","25");await p.fill("#payInfo","Manual payment");
+ await p.click(".startSharing summary");await p.click("#createNow");
+ assert.ok(await p.isVisible("#galleryPassword"));
+ assert.match(await p.innerText("#createStatus"),/Gallery password/);
+ await p.fill("#galleryPassword","QA example only");
  await p.click("#createNow");await complete();
  assert.deepEqual(await p.evaluate(()=>shared),[[2,["paid"],25,"Beach.webp"]]);
  await p.setInputFiles("#batchFiles",photos[0]);

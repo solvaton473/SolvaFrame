@@ -64,6 +64,20 @@ function createCollection(portfolio,fields=""){
     gallery=$("#setupGallery"),look=$("#setupLook"),sample=editor.querySelector(".sf-sample"),
     title=$("#f-title"),welcome=$("#f-welcome"),toggle=$("#withGallery"),site=$("#applySite"),
     submit=$("#createNow"),warning=$("#sourceWarning");
+  // Keep validation visible even when the creator has collapsed the sharing panel.
+  for(const id of ["title","client"]){
+    const label=editor.querySelector('label[for="f-'+id+'"]');
+    if(label)label.textContent+=" (required)";
+  }
+  editor.addEventListener("invalid",e=>{
+    const input=e.target;
+    for(let el=input.parentElement;el&&el!==editor;el=el.parentElement)
+      if(el.tagName==="DETAILS")el.open=true;
+    if(editor.querySelector("input:invalid,select:invalid,textarea:invalid")!==input)return;
+    const label=input.labels?.[0]?.textContent.trim()||"Gallery details";
+    status.textContent=label+" — "+input.validationMessage;
+    input.addEventListener("input",()=>{status.textContent=""},{once:true});
+  },true);
   const groups=[],entries=[];
   const wantsGallery=()=>!portfolio||toggle.checked;
   const photo=item=>item.file.type.startsWith("image/");
